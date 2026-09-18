@@ -170,6 +170,29 @@ _kdc_db_fetch(krb5_context context,
                               &enterprise_principal);
         if (ret)
             goto out;
+
+        /*
+         * A legitimate enterprise principal always denotes a client (a user
+         * logon name); it must never canonicalize to the TGS or to an admin
+         * service.  Reject such names outright rather than let enterprise-name
+         * routing reach krbtgt/kadmin/changepw/WELLKNOWN.
+         */
+        if (enterprise_principal->name.name_string.len > 0) {
+            const char *c0 =
+                krb5_principal_get_comp_string(context, enterprise_principal, 0);
+
+            if (c0 != NULL &&
+                (strcmp(c0, KRB5_TGS_NAME) == 0 ||
+                 strcmp(c0, "kadmin") == 0 ||
+                 strcmp(c0, "changepw") == 0 ||
+                 strcmp(c0, KRB5_WELLKNOWN_NAME) == 0)) {
+                ret = KRB5KDC_ERR_POLICY;
+                krb5_set_error_message(context, ret,
+                                       "enterprise principal may not name "
+                                       "service \"%s\"", c0);
+                goto out;
+            }
+        }
     }
 
     for (i = 0; i < config->num_db; i++) {

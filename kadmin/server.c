@@ -178,6 +178,51 @@ iter_cb(void *cbdata, const char *p)
     return ret;
 }
 
+/*
+ * Read a principal from the client and strip any client-supplied name-type.
+ * In particular KRB5_NT_ENTERPRISE_PRINCIPAL would drive HDB canonicalization
+ * (see lib/hdb/common.c) and let a client operate on a principal other than
+ * the one it named and was authorized for.
+ */
+static krb5_error_code
+ret_principal_notype(kadm5_server_context *contextp, krb5_storage *sp,
+		     krb5_principal *princ)
+{
+    krb5_error_code ret = krb5_ret_principal(sp, princ);
+
+    if (ret == 0 && *princ != NULL)
+	krb5_principal_set_type(contextp->context, *princ, KRB5_NT_UNKNOWN);
+    return ret;
+}
+
+/*
+ * kadmin authorizes an operation against the name the client sent.  If HDB
+ * canonicalization (e.g. an alias) resolves that name to a different
+ * principal, require the caller to also hold the privilege on the canonical
+ * name.  This can only ever add a requirement, never remove one.  A name that
+ * does not resolve (e.g. a create) is fine.
+ */
+static krb5_error_code
+check_canon_permission(kadm5_server_context *contextp, unsigned priv,
+		       krb5_principal reqp)
+{
+    kadm5_principal_ent_rec ent;
+    krb5_error_code ret;
+
+    memset(&ent, 0, sizeof(ent));
+    ret = kadm5_get_principal(contextp, reqp, &ent,
+			      KADM5_PRINCIPAL);
+    if (ret == KADM5_UNK_PRINC)
+	return 0;
+    if (ret)
+	return ret;
+    if (ent.principal &&
+	!krb5_principal_compare(contextp->context, reqp, ent.principal))
+	ret = _kadm5_acl_check_permission(contextp, priv, ent.principal);
+    kadm5_free_principal_ent(contextp, &ent);
+    return ret;
+}
+
 static kadm5_ret_t
 kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
 		     krb5_data *in, krb5_auth_context ac, int fd,
@@ -254,7 +299,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
     }
     case kadm_get:{
 	op = "GET";
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
 	if (ret) {
             ret_sp = krb5_store_int32(rsp, KADM5_UNK_PRINC);
 	    goto fail;
@@ -271,6 +316,12 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
 
         /* If the caller doesn't have KADM5_PRIV_GET, we're done. */
 	ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_GET, princ);
+        if (ret) {
+            ret_sp = krb5_store_int32(rsp, ret);
+	    goto fail;
+        }
+
+        ret = check_canon_permission(contextp, KADM5_PRIV_GET, princ);
         if (ret) {
             ret_sp = krb5_store_int32(rsp, ret);
 	    goto fail;
@@ -324,7 +375,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
         if (ret == 0)
             ret = krb5_unparse_name_fixed(contextp->context, princ, name, sizeof(name));
         if (ret == 0) {
@@ -332,6 +383,8 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             krb5_warnx(contextp->context, "%s: %s %s (%s)", client, op, name,
                        ret == 0 ? "granted" : "denied");
         }
+        if (ret == 0)
+            ret = check_canon_permission(contextp, KADM5_PRIV_DELETE, princ);
 
         /*
          * There's no need to check that the caller has permission to
@@ -353,6 +406,9 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret);
 	    goto fail;
         }
+	if (ent.principal)
+	    krb5_principal_set_type(contextp->context, ent.principal,
+				    KRB5_NT_UNKNOWN);
 	ret = krb5_ret_int32(sp, &mask);
 	if(ret){
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
@@ -404,6 +460,9 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
 	    goto fail;
         }
+	if (ent.principal)
+	    krb5_principal_set_type(contextp->context, ent.principal,
+				    KRB5_NT_UNKNOWN);
 	ret = krb5_ret_int32(sp, &mask);
 	if(ret){
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
@@ -415,6 +474,12 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
 	krb5_warnx(contextp->context, "%s: %s %s", client, op, name);
 	ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_MODIFY,
 					  ent.principal);
+	if(ret){
+            ret_sp = krb5_store_int32(rsp, ret);
+	    kadm5_free_principal_ent(contextp, &ent);
+	    goto fail;
+	}
+	ret = check_canon_permission(contextp, KADM5_PRIV_MODIFY, ent.principal);
 	if(ret){
             ret_sp = krb5_store_int32(rsp, ret);
 	    kadm5_free_principal_ent(contextp, &ent);
@@ -452,7 +517,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-        ret = krb5_ret_principal(sp, &princ);
+        ret = ret_principal_notype(contextp, sp, &princ);
         if (ret) {
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
             goto fail;
@@ -467,6 +532,8 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
         krb5_unparse_name_fixed(contextp->context, princ, name, sizeof(name));
         krb5_warnx(contextp->context, "%s: %s %s", client, op, name);
         ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_CPW, princ);
+        if (ret == 0)
+            ret = check_canon_permission(contextp, KADM5_PRIV_CPW, princ);
         if (ret) {
             ret_sp = krb5_store_int32(rsp, ret);
             goto fail;
@@ -482,9 +549,9 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
         if (ret == 0)
-            ret = krb5_ret_principal(sp, &princ2);
+            ret = ret_principal_notype(contextp, sp, &princ2);
 	if (ret) {
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
 	    goto fail;
@@ -513,6 +580,17 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
                                                   princ);
             }
         }
+        /*
+         * The source name may be an alias; if it canonicalizes to a different
+         * principal, require modify (or delete) on the canonical name too.
+         * The target (princ2) is a new name, so it cannot canonicalize.
+         */
+        if (ret == 0) {
+            ret = check_canon_permission(contextp, KADM5_PRIV_MODIFY, princ);
+            if (ret)
+                ret = check_canon_permission(contextp, KADM5_PRIV_DELETE,
+                                             princ);
+        }
 	if (ret) {
             ret_sp = krb5_store_int32(rsp, ret);
 	    goto fail;
@@ -530,7 +608,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
         if (ret) {
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
             goto fail;
@@ -573,6 +651,12 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             }
 	}
 
+	ret = check_canon_permission(contextp, KADM5_PRIV_CPW, princ);
+	if (ret) {
+            ret_sp = krb5_store_int32(rsp, ret);
+	    goto fail;
+	}
+
 	ret = kadm5_chpass_principal_3(kadm_handlep, princ, keepold, 0, NULL,
 				       password);
 	ret_sp = krb5_store_int32(rsp, ret);
@@ -588,7 +672,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
         if (ret == 0)
 	    ret = krb5_ret_int32(sp, &n_key_data);
         if (ret == 0) {
@@ -634,6 +718,8 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
 	 */
 
 	ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_CPW, princ);
+	if (ret == 0)
+	    ret = check_canon_permission(contextp, KADM5_PRIV_CPW, princ);
 	ret_sp = krb5_unparse_name_fixed(contextp->context, princ, name, sizeof(name));
         if (ret_sp == 0)
             krb5_warnx(contextp->context, "%s: %s %s (%s)", client, op, name,
@@ -664,7 +750,7 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
             ret_sp = krb5_store_int32(rsp, ret = KADM5_READ_ONLY);
             goto fail;
         }
-	ret = krb5_ret_principal(sp, &princ);
+	ret = ret_principal_notype(contextp, sp, &princ);
 	if (ret) {
             ret_sp = krb5_store_int32(rsp, KADM5_FAILURE);
 	    goto fail;
@@ -683,6 +769,9 @@ kadmind_dispatch_int(void *kadm_handlep, krb5_boolean initial,
 	    ret = 0;
 	else
 	    ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_CPW, princ);
+
+	if (ret == 0)
+	    ret = check_canon_permission(contextp, KADM5_PRIV_CPW, princ);
 
 	if (ret) {
             ret_sp = krb5_store_int32(rsp, ret);

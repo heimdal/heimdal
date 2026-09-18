@@ -386,8 +386,43 @@ ret_principal_xdr(krb5_context contextp,
     if (str) {
 	CHECK(krb5_parse_name(contextp, str, p));
 	free(str);
+	/*
+	 * Never honor a client-supplied name-type on the kadmin wire.  In
+	 * particular KRB5_NT_ENTERPRISE_PRINCIPAL would drive HDB
+	 * canonicalization (see lib/hdb/common.c) and let a client operate on
+	 * a principal other than the one it named and was authorized for.
+	 */
+	krb5_principal_set_type(contextp, *p, KRB5_NT_UNKNOWN);
     }
     return 0;
+}
+
+/*
+ * kadmin authorizes an operation against the name the client sent.  If HDB
+ * canonicalization (e.g. an alias) resolves that name to a different
+ * principal, require the caller to also hold the privilege on the canonical
+ * name.  This can only ever add a requirement, never remove one.  A name that
+ * does not resolve (e.g. a create) is fine.
+ */
+static krb5_error_code
+check_canon_permission(kadm5_server_context *contextp, unsigned priv,
+		       krb5_principal reqp)
+{
+    kadm5_principal_ent_rec ent;
+    krb5_error_code ret;
+
+    memset(&ent, 0, sizeof(ent));
+    ret = kadm5_get_principal(contextp, reqp, &ent,
+			      KADM5_PRINCIPAL);
+    if (ret == KADM5_UNK_PRINC)
+	return 0;
+    if (ret)
+	return ret;
+    if (ent.principal &&
+	!krb5_principal_compare(contextp->context, reqp, ent.principal))
+	ret = _kadm5_acl_check_permission(contextp, priv, ent.principal);
+    kadm5_free_principal_ent(contextp, &ent);
+    return ret;
 }
 
 static int
@@ -593,6 +628,10 @@ proc_delete_principal(kadm5_server_context *contextp,
     if (ret)
 	goto fail;
 
+    ret = check_canon_permission(contextp, KADM5_PRIV_DELETE, princ);
+    if (ret)
+	goto fail;
+
     ret = kadm5_delete_principal(contextp, princ);
 
  fail:
@@ -622,6 +661,10 @@ proc_get_principal(kadm5_server_context *contextp,
 
     ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_GET, princ);
     if(ret)
+	goto fail;
+
+    ret = check_canon_permission(contextp, KADM5_PRIV_GET, princ);
+    if (ret)
 	goto fail;
 
     ret = kadm5_get_principal(contextp, princ, &ent, mask);
@@ -655,6 +698,10 @@ proc_chrand_principal_v2(kadm5_server_context *contextp,
 
     ret = _kadm5_acl_check_permission(contextp, KADM5_PRIV_CPW, princ);
     if(ret)
+	goto fail;
+
+    ret = check_canon_permission(contextp, KADM5_PRIV_CPW, princ);
+    if (ret)
 	goto fail;
 
     ret = kadm5_randkey_principal(contextp, princ,

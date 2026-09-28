@@ -1149,6 +1149,11 @@ authorize_req(kadmin_request_desc r)
     if (ret)
         return bad_req(r, ret, MHD_HTTP_SERVICE_UNAVAILABLE,
                        "Could not handle query parameters");
+    /* Key lookup uses the daemon realm when no realm= parameter is given. */
+    if (r->is_self &&
+        strcmp(r->realm ? r->realm : realm,
+               krb5_principal_get_realm(r->context, r->cprinc)) != 0)
+        r->is_self = 0;
     if (r->is_self)
         ret = 0;
     else

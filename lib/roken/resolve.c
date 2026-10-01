@@ -668,7 +668,7 @@ rk_dns_srv_order(struct rk_dns_reply *r)
     headp = &r->head;
 
     for (ss = srvs; ss < srvs + num_srv; ) {
-	int sum, zeros, rnd, count; /* zeros -> weight scaling */
+	uint64_t sum, zeros, rnd, count; /* zeros -> weight scaling */
 	struct rk_resource_record **ee, **tt;
 
 	/*

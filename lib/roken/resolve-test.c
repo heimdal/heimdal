@@ -73,6 +73,50 @@ usage (int ret)
 }
 
 #define NUMRRS 16
+#define OVERFLOW_NUMRRS 513
+
+static int
+test_rk_dns_srv_order_overflow(void)
+{
+    struct rk_dns_reply reply;
+    struct rk_resource_record *rrs, *rr;
+    struct rk_srv_record *srvs;
+    unsigned char seen[OVERFLOW_NUMRRS];
+    size_t i;
+    int fail = 0;
+
+    rrs = calloc(OVERFLOW_NUMRRS, sizeof(*rrs));
+    srvs = calloc(OVERFLOW_NUMRRS, sizeof(*srvs));
+    if (rrs == NULL || srvs == NULL)
+	err(1, "calloc");
+    memset(&reply, 0, sizeof(reply));
+    memset(seen, 0, sizeof(seen));
+
+    for (i = 0; i < OVERFLOW_NUMRRS; i++) {
+	rrs[i].type = rk_ns_t_srv;
+	rrs[i].u.srv = &srvs[i];
+	rrs[i].next = i + 1 < OVERFLOW_NUMRRS ? &rrs[i + 1] : NULL;
+	srvs[i].priority = 1;
+	srvs[i].weight = i < 256 ? 0 : i < 512 ? 65535 : 255;
+	srvs[i].port = i;
+    }
+    reply.head = rrs;
+
+    rk_dns_srv_order(&reply);
+    for (i = 0, rr = reply.head; rr != NULL; i++, rr = rr->next) {
+	if (i == OVERFLOW_NUMRRS || rr->u.srv->port >= OVERFLOW_NUMRRS ||
+	    seen[rr->u.srv->port]++) {
+	    fail = 1;
+	    break;
+	}
+    }
+    if (i != OVERFLOW_NUMRRS)
+	fail = 1;
+
+    free(srvs);
+    free(rrs);
+    return fail;
+}
 
 static
 int
@@ -201,6 +245,7 @@ main(int argc, char **argv)
 	usage(1);
 
     if (srv_rr_order) {
+	exit_code += test_rk_dns_srv_order_overflow();
         exit_code += test_rk_dns_srv_order(0);
         exit_code += test_rk_dns_srv_order(1);
         exit_code += test_rk_dns_srv_order(2);

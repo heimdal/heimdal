@@ -633,7 +633,6 @@ AC_CONFIG_FILES(Makefile 		\
 	appl/otp/Makefile		\
 	appl/su/Makefile		\
 	appl/test/Makefile		\
-	appl/kf/Makefile		\
 	appl/dceutils/Makefile		\
 	tests/Makefile			\
 	tests/bin/Makefile		\

@@ -284,9 +284,10 @@ ad_lookup(krb5_context context,
     static const char *attrs[] = { "sAMAccountName", "objectSid", NULL };
     krb5_error_code ret;
     OM_uint32 minor;
-    const char *mech_type_str, *p;
+    const char *mech_type_str, *p, *escaped_name_str;
     char *filter = NULL;
     gss_buffer_desc initiator_name_buf = GSS_C_EMPTY_BUFFER;
+    struct berval name, escaped_name = BER_BVNULL;
     LDAPMessage *m = NULL, *m0;
     char *basedn = NULL;
     int lret, aret;
@@ -308,19 +309,24 @@ ad_lookup(krb5_context context,
                                    &initiator_name_buf, NULL)))
         goto out;
 
+    name.bv_len = initiator_name_buf.length;
+    name.bv_val = initiator_name_buf.value;
+    if (ldap_bv2escaped_filter_value(&name, &escaped_name) != 0 ||
+        (name.bv_len != 0 && escaped_name.bv_val == NULL))
+        goto enomem;
+    escaped_name_str = escaped_name.bv_val ? escaped_name.bv_val : "";
+
     if ((p = strrchr(mech_type_str, '-')) != NULL) {
         aret = asprintf(&filter, "(&(objectClass=user)"
                         "(|(altSecurityIdentities=%.*s:%.*s)(altSecurityIdentities=%s:%.*s)))",
                         (int)(p - mech_type_str), mech_type_str,
-                        (int)initiator_name_buf.length, (char *)initiator_name_buf.value,
+                        (int)escaped_name.bv_len, escaped_name_str,
                         mech_type_str,
-                        (int)initiator_name_buf.length,
-                        (char *)initiator_name_buf.value);
+                        (int)escaped_name.bv_len, escaped_name_str);
     } else {
         aret = asprintf(&filter, "(&(objectClass=user)(altSecurityIdentities=%s:%.*s))",
                         mech_type_str,
-                        (int)initiator_name_buf.length,
-                        (char *)initiator_name_buf.value);
+                        (int)escaped_name.bv_len, escaped_name_str);
     }
     if (aret == -1 || filter == NULL)
         goto enomem;
@@ -387,6 +393,7 @@ out:
     ldap_value_free_len(values);
     ldap_msgfree(m);
     ldap_memfree(basedn);
+    ldap_memfree(escaped_name.bv_val);
     free(filter);
     gss_release_buffer(&minor, &initiator_name_buf);
 

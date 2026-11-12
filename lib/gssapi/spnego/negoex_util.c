@@ -245,6 +245,10 @@ parse_nego_message(OM_uint32 *minor, krb5_storage *sp,
 	return GSS_S_DEFECTIVE_TOKEN;
     }
     p = vector_base(offset, count, EXTENSION_LENGTH, msg_base, msg_len);
+    if (p == NULL) {
+	*minor = (OM_uint32)NEGOEX_INVALID_MESSAGE_SIZE;
+	return GSS_S_DEFECTIVE_TOKEN;
+    }
     for (i = 0; i < count; i++) {
 	_gss_mg_decode_le_uint32(p + i * EXTENSION_LENGTH, &extension_type);
 	if (extension_type & EXTENSION_FLAG_CRITICAL) {

@@ -2246,7 +2246,7 @@ hx509_crypto_decrypt(hx509_crypto crypto,
      * hx509_context_free().  This ensures proper cleanup without memory leaks.
      */
 
-    if (ivec && EVP_CIPHER_iv_length(crypto->c) < (int)ivec->length)
+    if (ivec && (size_t)EVP_CIPHER_iv_length(crypto->c) != ivec->length)
 	return HX509_CRYPTO_INTERNAL_ERROR;
 
     if (crypto->key.data == NULL)

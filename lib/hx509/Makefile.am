@@ -183,6 +183,7 @@ TESTS = $(SCRIPT_TESTS) $(PROGRAM_TESTS)
 PROGRAM_TESTS = 		\
 	test_name		\
 	test_expr		\
+	test_crypto_iv		\
 	test_cert_binary
 
 SCRIPT_TESTS = 			\

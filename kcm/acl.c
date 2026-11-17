@@ -183,6 +183,9 @@ kcm_chown(krb5_context context,
     if (ccache->flags & KCM_FLAGS_OWNER_IS_SYSTEM)
 	return KRB5_FCC_PERM;
 
+    if (!CLIENT_IS_ROOT(client))
+	return KRB5_FCC_PERM;
+
     if (ccache->uid != client->uid)
 	return KRB5_FCC_PERM;
 

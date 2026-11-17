@@ -101,7 +101,7 @@ kcm_access(krb5_context context,
     }
 
     /* start out with "other" mask */
-    mask = S_IROTH|S_IWOTH;
+    mask = read_p ? S_IROTH : S_IWOTH;
 
     /* root can do anything */
     if (CLIENT_IS_ROOT(client)) {

@@ -728,6 +728,7 @@ kcm_op_get_initial_ticket(krb5_context context,
 	}
 
 	HEIMDAL_MUTEX_unlock(&ccache->mutex);
+	kcm_release_ccache(context, ccache);
     }
 
     free(name);
@@ -736,8 +737,6 @@ kcm_op_get_initial_ticket(krb5_context context,
 	krb5_free_principal(context, server);
 	krb5_free_keyblock_contents(context, &key);
     }
-
-    kcm_release_ccache(context, ccache);
 
     return ret;
 }

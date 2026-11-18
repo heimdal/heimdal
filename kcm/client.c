@@ -33,7 +33,6 @@
  */
 
 #include "kcm_locl.h"
-#include <pwd.h>
 
 krb5_error_code
 kcm_ccache_resolve_client(krb5_context context,
@@ -135,6 +134,15 @@ kcm_ccache_new_client(krb5_context context,
     kcm_ccache ccache;
     const char *estr;
 
+    if (CLIENT_IS_ROOT(client)) {
+	char *end;
+	unsigned long uid = strtoul(name, &end, 10);
+
+	if (end != name && (*end == ':' || *end == '\0') &&
+	    uid != (unsigned long)client->uid)
+	    return KRB5_CC_BADNAME;
+    }
+
     /* We insist the ccache name starts with UID or UID: */
     if (name_constraints != 0) {
 	char prefix[64];
@@ -196,25 +204,6 @@ kcm_ccache_new_client(krb5_context context,
 	kcm_release_ccache(context, ccache);
 	kcm_ccache_destroy(context, name);
 	return ret;
-    }
-
-    /*
-     * Finally, if the user is root and the cache was created under
-     * another user's name, chown the cache to that user and their
-     * default gid.
-     */
-    if (CLIENT_IS_ROOT(client)) {
-	unsigned long uid;
-	int matches = sscanf(name,"%ld:",&uid);
-	if (matches == 0)
-	    matches = sscanf(name,"%ld",&uid);
-	if (matches == 1) {
-	    struct passwd *pwd = getpwuid(uid);
-	    if (pwd != NULL) {
-		gid_t gid = pwd->pw_gid;
-		kcm_chown(context, client, ccache, uid, gid);
-	    }
-	}
     }
 
     *ccache_p = ccache;

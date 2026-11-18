@@ -102,6 +102,8 @@ trap cleanup EXIT INT TERM
 
 ec=0
 
+@top_builddir@/tests/kdc/kcm-opcodes disabled || { ec=1 ; eval "${testfailed}"; }
+
 export KRB5CCNAME=SCC:${objdir}/sdb
 
 ${kswitch} -p foo@${R} 2>/dev/null && ${kdestroy}

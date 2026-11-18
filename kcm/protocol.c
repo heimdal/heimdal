@@ -632,106 +632,15 @@ kcm_op_set_flags(krb5_context context,
     return 0;
 }
 
-/*
- * Request:
- *	NameZ
- *	UID
- *	GID
- *
- * Response:
- *
- */
 static krb5_error_code
-kcm_op_chown(krb5_context context,
-	     kcm_client *client,
-	     kcm_operation opcode,
-	     krb5_storage *request,
-	     krb5_storage *response)
+kcm_op_unsupported(krb5_context context,
+		   kcm_client *client,
+		   kcm_operation opcode,
+		   krb5_storage *request,
+		   krb5_storage *response)
 {
-    uint32_t uid;
-    uint32_t gid;
-    krb5_error_code ret;
-    kcm_ccache ccache;
-    char *name;
-
-    ret = krb5_ret_stringz(request, &name);
-    if (ret)
-	return ret;
-
-    KCM_LOG_REQUEST_NAME(context, client, opcode, name);
-
-    ret = krb5_ret_uint32(request, &uid);
-    if (ret) {
-	free(name);
-	return ret;
-    }
-
-    ret = krb5_ret_uint32(request, &gid);
-    if (ret) {
-	free(name);
-	return ret;
-    }
-
-    ret = kcm_ccache_resolve_client(context, client, opcode,
-				    name, &ccache);
-    if (ret) {
-	free(name);
-	return ret;
-    }
-
-    ret = kcm_chown(context, client, ccache, uid, gid);
-
-    free(name);
-    kcm_release_ccache(context, ccache);
-
-    return ret;
-}
-
-/*
- * Request:
- *	NameZ
- *	Mode
- *
- * Response:
- *
- */
-static krb5_error_code
-kcm_op_chmod(krb5_context context,
-	     kcm_client *client,
-	     kcm_operation opcode,
-	     krb5_storage *request,
-	     krb5_storage *response)
-{
-    uint16_t mode;
-    krb5_error_code ret;
-    kcm_ccache ccache;
-    char *name;
-
-    ret = krb5_ret_stringz(request, &name);
-    if (ret)
-	return ret;
-
-    KCM_LOG_REQUEST_NAME(context, client, opcode, name);
-
-    ret = krb5_ret_uint16(request, &mode);
-    if (ret) {
-	free(name);
-	return ret;
-    }
-
-    ret = kcm_ccache_resolve_client(context, client, opcode,
-				    name, &ccache);
-    if (ret) {
-	free(name);
-	return ret;
-    }
-
-    ret = kcm_chmod(context, client, ccache, mode);
-
-    free(name);
-    kcm_release_ccache(context, ccache);
-
-    return ret;
+    KCM_LOG_REQUEST(context, client, opcode);
+    return KRB5_CC_NOSUPP;
 }
 
 /*
@@ -1348,8 +1257,8 @@ static struct kcm_op kcm_ops[] = {
     { "GET_CRED_BY_UUID",	kcm_op_get_cred_by_uuid },
     { "REMOVE_CRED",		kcm_op_remove_cred },
     { "SET_FLAGS",		kcm_op_set_flags },
-    { "CHOWN",			kcm_op_chown },
-    { "CHMOD",			kcm_op_chmod },
+    { "CHOWN",			kcm_op_unsupported },
+    { "CHMOD",			kcm_op_unsupported },
     { "GET_INITIAL_TICKET",	kcm_op_get_initial_ticket },
     { "GET_TICKET",		kcm_op_get_ticket },
     { "MOVE_CACHE",		kcm_op_move_cache },

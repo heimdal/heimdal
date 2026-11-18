@@ -24,7 +24,11 @@ noinst_DATA = \
 
 check_SCRIPTS = $(SCRIPT_TESTS) 
 
-check_PROGRAMS = timed-exec udp-sink
+check_PROGRAMS = timed-exec udp-sink kcm-opcodes
+
+kcm_opcodes_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/lib/krb5 \
+	-I$(top_srcdir)/lib/ipc
+kcm_opcodes_LDADD = ../../lib/ipc/libheim-ipcc.la $(LDADD)
 
 SCRIPT_TESTS = \
 	check-authz \

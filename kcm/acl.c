@@ -53,8 +53,6 @@ kcm_access(krb5_context context,
     case KCM_OP_STORE:
     case KCM_OP_REMOVE_CRED:
     case KCM_OP_SET_FLAGS:
-    case KCM_OP_CHOWN:
-    case KCM_OP_CHMOD:
     case KCM_OP_GET_INITIAL_TICKET:
     case KCM_OP_GET_TICKET:
     case KCM_OP_MOVE_CACHE:
@@ -101,7 +99,7 @@ kcm_access(krb5_context context,
     }
 
     /* start out with "other" mask */
-    mask = S_IROTH|S_IWOTH;
+    mask = read_p ? S_IROTH : S_IWOTH;
 
     /* root can do anything */
     if (CLIENT_IS_ROOT(client)) {
@@ -141,61 +139,5 @@ out:
     }
 
     return ret;
-}
-
-krb5_error_code
-kcm_chmod(krb5_context context,
-	  kcm_client *client,
-	  kcm_ccache ccache,
-	  uint16_t mode)
-{
-    KCM_ASSERT_VALID(ccache);
-
-    /* System cache mode can only be set at startup */
-    if (ccache->flags & KCM_FLAGS_OWNER_IS_SYSTEM)
-	return KRB5_FCC_PERM;
-
-    if (ccache->uid != client->uid)
-	return KRB5_FCC_PERM;
-
-    if (ccache->gid != client->gid)
-	return KRB5_FCC_PERM;
-
-    HEIMDAL_MUTEX_lock(&ccache->mutex);
-
-    ccache->mode = mode;
-
-    HEIMDAL_MUTEX_unlock(&ccache->mutex);
-
-    return 0;
-}
-
-krb5_error_code
-kcm_chown(krb5_context context,
-	  kcm_client *client,
-	  kcm_ccache ccache,
-	  uid_t uid,
-	  gid_t gid)
-{
-    KCM_ASSERT_VALID(ccache);
-
-    /* System cache owner can only be set at startup */
-    if (ccache->flags & KCM_FLAGS_OWNER_IS_SYSTEM)
-	return KRB5_FCC_PERM;
-
-    if (ccache->uid != client->uid)
-	return KRB5_FCC_PERM;
-
-    if (ccache->gid != client->gid)
-	return KRB5_FCC_PERM;
-
-    HEIMDAL_MUTEX_lock(&ccache->mutex);
-
-    ccache->uid = uid;
-    ccache->gid = gid;
-
-    HEIMDAL_MUTEX_unlock(&ccache->mutex);
-
-    return 0;
 }
 

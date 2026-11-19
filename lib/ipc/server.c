@@ -628,8 +628,7 @@ add_new_socket(int fd,
     c->userctx = userctx;
 
     /* The accepted socket does not inherit the listener's nonblocking mode. */
-    if ((flags & DOOR_FD) == 0)
-	socket_set_nonblocking(c->fd, 1);
+    socket_set_nonblocking(c->fd, 1);
 
 #ifdef HAVE_GCD
     init_globals();

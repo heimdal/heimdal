@@ -700,6 +700,8 @@ struct socket_call {
 static void
 output_data(struct client *c, const void *data, size_t len)
 {
+    if (len == 0)
+	return;
     if (c->olen + len < c->olen)
 	abort();
     c->outmsg = erealloc(c->outmsg, c->olen + len);

@@ -57,7 +57,7 @@ kcm_service(void *ctx, const heim_idata *req,
     if (req->length < 4) {
 	kcm_log(1, "malformed request from process %d (too short)",
 		peercred.pid);
-	(*complete)(cctx, EINVAL, NULL);
+	(*complete)(cctx, EINVAL, &rep);
 	return;
     }
 
@@ -68,7 +68,7 @@ kcm_service(void *ctx, const heim_idata *req,
 	buf[1] != KCM_PROTOCOL_VERSION_MINOR) {
 	kcm_log(1, "incorrect protocol version %d.%d from process %d",
 		buf[0], buf[1], peercred.pid);
-	(*complete)(cctx, EINVAL, NULL);
+	(*complete)(cctx, EINVAL, &rep);
 	return;
     }
 

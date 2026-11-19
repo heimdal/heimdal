@@ -627,7 +627,9 @@ add_new_socket(int fd,
     c->callback = callback;
     c->userctx = userctx;
 
-    socket_set_nonblocking(fd, 1);
+    /* The accepted socket does not inherit the listener's nonblocking mode. */
+    if ((flags & DOOR_FD) == 0)
+	socket_set_nonblocking(c->fd, 1);
 
 #ifdef HAVE_GCD
     init_globals();
@@ -874,6 +876,9 @@ handle_read(struct client *c)
     }
 
     len = read(c->fd, c->inmsg + c->ptr, c->len - c->ptr);
+    if (len < 0 &&
+	(errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
+	return;
     if (len <= 0) {
 	c->flags |= WAITING_CLOSE;
 	c->flags &= ~WAITING_READ;
@@ -947,6 +952,9 @@ handle_write(struct client *c)
     ssize_t len;
 
     len = write(c->fd, c->outmsg, c->olen);
+    if (len < 0 &&
+	(errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
+	return;
     if (len <= 0) {
 	c->flags |= WAITING_CLOSE;
 	c->flags &= ~(WAITING_WRITE);

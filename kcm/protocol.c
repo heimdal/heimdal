@@ -803,6 +803,9 @@ kcm_op_get_initial_ticket(krb5_context context,
 	    ccache->server = NULL;
 	}
 
+	if (ccache->flags & KCM_FLAGS_USE_CACHED_KEY)
+	    krb5_free_keyblock_contents(context, &ccache->key.keyblock);
+
 	ccache->server = server;
 	ccache->key.keyblock = key;
 	ccache->flags &= ~KCM_MASK_KEY_PRESENT;

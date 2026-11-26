@@ -949,6 +949,14 @@ However, if a service has the
 attribute then the KDC will include a PAC anyways.
 .It Li enable_fast = Va BOOL
 Enable RFC 6113 FAST support, this is enabled by default.
+.It Li fast_7_8_client_compat = Va BOOL
+Work around a Heimdal 7.8 (and prior) FAST client bug by omitting reply-key
+strengthening for AS replies using encrypted timestamp, PKINIT, or no
+pre-authentication.
+Defaults to FALSE.
+A realm-named subsection of
+.Li [kdc]
+overrides the global value.
 .It Li enable_armored_pa_enc_timestamp = Va BOOL
 Enable armored encrypted timestamp pre-authentication with key
 strengthening.

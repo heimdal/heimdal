@@ -1193,7 +1193,10 @@ _kdc_encode_reply(krb5_context context,
 	    return ret;
 
 	ret = _kdc_fast_mk_response(context, r->armor_crypto,
-				    rep->padata, &r->strengthen_key, &finished,
+                                    rep->padata,
+                                    r->strengthen_key.keytype
+                                        != KRB5_ENCTYPE_NULL ?
+                                    &r->strengthen_key : NULL, &finished,
 				    nonce, &data);
 	free_Checksum(&finished.ticket_checksum);
 	if (ret)
@@ -2732,9 +2735,27 @@ _kdc_as_rep(astgs_request_t r)
      * update reply-key with strengthen-key
      */
 
-    ret = _kdc_fast_strengthen_reply_key(r);
-    if (ret)
-	goto out;
+    if (r->armor_crypto) {
+        krb5_boolean quirk;
+        const char *realm = krb5_principal_get_realm(r->context,
+                                                     r->client_princ);
+
+        quirk = krb5_config_get_bool_default(r->context, NULL, FALSE, "kdc",
+                                             "fast_7_8_client_compat", NULL);
+        quirk = krb5_config_get_bool_default(r->context, NULL, quirk,
+                                             "kdc", realm,
+                                             "fast_7_8_client_compat", NULL);
+        quirk = quirk &&
+                (r->pa_used == NULL ||
+                 r->pa_used->type == KRB5_PADATA_ENC_TIMESTAMP ||
+                 r->pa_used->type == KRB5_PADATA_PK_AS_REQ ||
+                 r->pa_used->type == KRB5_PADATA_PK_AS_REQ_WIN);
+        if (!quirk) {
+            ret = _kdc_fast_strengthen_reply_key(r);
+            if (ret)
+                goto out;
+        }
+    }
 
     /*
      * Add REQ_ENC_PA_REP if client supports it

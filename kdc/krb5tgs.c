@@ -1047,7 +1047,7 @@ tgs_make_reply(krb5_context context,
     ret = _kdc_encode_reply(context, config, NULL, 0,
 			    &rep, &et, &ek, serverkey->keytype,
 			    kvno,
-			    serverkey, 0, replykey, rk_is_subkey,
+                            serverkey, 0, replykey, NULL, rk_is_subkey,
 			    e_text, reply);
     if (is_weak)
 	krb5_enctype_disable(context, serverkey->keytype);

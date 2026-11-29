@@ -174,7 +174,7 @@ for mech in sanon-x25519 spnego ; do
 
     echo "Trying ${mech} pre-authentication with no FAST armor"; > messages.log
     ${kinit} --anonymous \
-	----gss-mech=${mech} --gss-name=anonymous @$R 2>/dev/null && \
+	--gss-mech=${mech} --gss-name=anonymous @$R 2>/dev/null && \
 	{ ec=1 ; eval "${testfailed}"; }
 done
 

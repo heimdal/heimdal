@@ -287,6 +287,58 @@ If this flag is false, the
 ticket flag is only enforced when an application specifically
 requests enforcement.
 The default value is false.
+.It Li fast_anon_pkinit_armor = Va optimistic | required | no
+Whether to use an anonymous PKINIT ticket as RFC 6113 FAST armor when
+getting initial credentials (AS exchanges) with a password or a key,
+such as with
+.Xr kinit 1 ,
+.Xr kadmin 1 ,
+and the GSS-API.
+FAST armor obtained with anonymous PKINIT protects the AS exchange with
+an ephemeral key exchange, so that someone who records the exchange and
+later learns the client's password or long-term key cannot decrypt it,
+nor use it to guess the password offline.
+This requires that the KDC support anonymous PKINIT and that it
+strengthen FAST reply keys.
+Note that anonymous PKINIT armor does not authenticate the KDC.
+.Pp
+The value is one of the following, case-insensitively:
+.Bl -tag -width "optimistic"
+.It Li optimistic
+Try to get anonymous PKINIT armor, but proceed without FAST if that
+fails.
+This protects against passive attackers, but an active attacker can
+force a fallback to an unprotected exchange.
+.It Li required
+Require anonymous PKINIT armor, and fail if it cannot be obtained.
+.Li yes
+and
+.Li true
+are synonyms for
+.Li required .
+.It Li no
+Do not use anonymous PKINIT armor unless the application asks for it.
+.Li false
+is a synonym for
+.Li no .
+.El
+.Pp
+Unrecognized values are treated as
+.Li optimistic .
+The default is
+.Li optimistic ,
+but in a future release the default will become
+.Li required .
+This setting does not apply to anonymous or PKINIT requests, nor to
+applications that request specific FAST armor (e.g.,
+.Xr kinit 1
+with
+.Fl Fl fast-armor-cache
+or
+.Fl Fl no-pk-anon-fast-armor ) .
+It can also be set per-realm in the
+.Li [realms]
+section.
 .It Li kdc_timesync = Va boolean
 Try to keep track of the time differential between the local machine
 and the KDC, and then compensate for that when issuing requests.
@@ -698,6 +750,10 @@ to the database are performed.
 Points to the server where all the password changes are performed.
 If there is no such entry, the kpasswd port on the admin_server host
 will be tried.
+.It Li fast_anon_pkinit_armor = Va optimistic | required | no
+Overrides the
+.Li [libdefaults]
+setting of the same name for clients of this realm.
 .It Li tgs_require_subkey
 a boolan variable that defaults to false.
 Old DCE secd (pre 1.1) might need this to be true.

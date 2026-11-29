@@ -1000,19 +1000,23 @@ get_new_tickets(krb5_context context,
 	    krb5_warn(context, ret, "krb5_init_creds_set_fast_ccache");
 	    goto out;
 	}
-    } else if (pk_anon_fast_armor == -1) {
-	ret = _krb5_init_creds_set_fast_anon_pkinit_optimistic(context, ctx);
+    } else if (pk_anon_fast_armor == 0) {
+	ret = _krb5_init_creds_set_fast_anon_pkinit_disabled(context, ctx);
 	if (ret) {
-	    krb5_warn(context, ret, "_krb5_init_creds_set_fast_anon_pkinit_optimistic");
+	    krb5_warn(context, ret, "_krb5_init_creds_set_fast_anon_pkinit_disabled");
 	    goto out;
 	}
-    } else if (pk_anon_fast_armor) {
+    } else if (pk_anon_fast_armor > 0) {
 	ret = krb5_init_creds_set_fast_anon_pkinit(context, ctx);
 	if (ret) {
 	    krb5_warn(context, ret, "krb5_init_creds_set_fast_anon_pkinit");
 	    goto out;
 	}
     }
+    /*
+     * Else (pk_anon_fast_armor == -1) use the
+     * [libdefaults] fast_anon_pkinit_armor default.
+     */
 
     if (gss_mech != GSS_C_NO_OID) {
 	ret = krb5_gss_set_init_creds(context, ctx, gss_cred, gss_mech);

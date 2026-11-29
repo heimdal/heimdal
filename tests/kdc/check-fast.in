@@ -148,6 +148,89 @@ ${kinit} --pk-anon-fast-armor --use-keytab --keytab=${keytabfile} \
 ${kdestroy}
 
 #
+# [libdefaults] fast_anon_pkinit_armor
+#
+
+# Was foo@$R's AS exchange armored with an anonymous PKINIT ticket?
+anon_armored() {
+    grep "AS-REQ SUCCESS .* foo@$R .*armor_client_name=WELLKNOWN/ANONYMOUS" \
+        messages.log > /dev/null
+}
+
+# Run kinit for foo@$R with the given fast_anon_pkinit_armor settings
+# prepended to the configuration
+kinit_armor() {
+    libdefault=$1
+    realmsetting=$2
+    shift 2
+    {
+        if [ -n "$libdefault" ]; then
+            printf '[libdefaults]\n\tfast_anon_pkinit_armor = %s\n' \
+                "$libdefault"
+        fi
+        if [ -n "$realmsetting" ]; then
+            printf '[realms]\n\t%s = {\n\t\tfast_anon_pkinit_armor = %s\n\t}\n' \
+                "$R" "$realmsetting"
+        fi
+    } > ${objdir}/krb5-armor.conf
+    > messages.log
+    KRB5_CONFIG="${objdir}/krb5-armor.conf:${KRB5_CONFIG}" \
+        ${kinit} "$@" --password-file=${objdir}/foopassword foo@$R
+}
+
+echo "Getting client initial tickets with default anon PKINIT FAST armor"
+kinit_armor "" "" || { ec=1 ; eval "${testfailed}"; }
+anon_armored || { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+
+echo "Getting kadmin/admin initial tickets with default anon PKINIT FAST armor"
+kinit_armor "" "" -S kadmin/admin@$R || { ec=1 ; eval "${testfailed}"; }
+anon_armored || { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+
+for v in no No FALSE; do
+    echo "Getting client initial tickets with fast_anon_pkinit_armor = $v"
+    kinit_armor "$v" "" || { ec=1 ; eval "${testfailed}"; }
+    anon_armored && { ec=1 ; eval "${testfailed}"; }
+    ${kdestroy}
+done
+
+for v in optimistic OPTIMISTIC required Required yes TRUE 0 1 bogus; do
+    echo "Getting client initial tickets with fast_anon_pkinit_armor = $v"
+    kinit_armor "$v" "" || { ec=1 ; eval "${testfailed}"; }
+    anon_armored || { ec=1 ; eval "${testfailed}"; }
+    ${kdestroy}
+done
+
+echo "Checking that [realms] fast_anon_pkinit_armor overrides [libdefaults]"
+kinit_armor no required || { ec=1 ; eval "${testfailed}"; }
+anon_armored || { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+kinit_armor required no || { ec=1 ; eval "${testfailed}"; }
+anon_armored && { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+
+echo "Checking that kinit --no-pk-anon-fast-armor overrides the default"
+kinit_armor required "" --no-pk-anon-fast-armor || \
+    { ec=1 ; eval "${testfailed}"; }
+anon_armored && { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+
+echo "Checking that kinit --pk-anon-fast-armor overrides the default"
+kinit_armor no "" --pk-anon-fast-armor || { ec=1 ; eval "${testfailed}"; }
+anon_armored || { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+
+echo "Checking that kinit --fast-armor-cache overrides the default"
+kinit_armor required "" --fast-armor-cache=${acache} || \
+    { ec=1 ; eval "${testfailed}"; }
+anon_armored && { ec=1 ; eval "${testfailed}"; }
+grep "AS-REQ SUCCESS .* foo@$R .*armor_client_name=${server}@$R" \
+    messages.log > /dev/null || { ec=1 ; eval "${testfailed}"; }
+${kdestroy}
+rm -f ${objdir}/krb5-armor.conf
+
+#
 # Test GSS-API pre-authentication using SAnon. It will only succeed where there
 # is FAST armor to authenticate the KDC, otherwise it will fail as SAnon does
 # not provide mutual authentication (GSS_C_MUTUAL_FLAG).
@@ -174,7 +257,7 @@ for mech in sanon-x25519 spnego ; do
 
     echo "Trying ${mech} pre-authentication with no FAST armor"; > messages.log
     ${kinit} --anonymous \
-	----gss-mech=${mech} --gss-name=anonymous @$R 2>/dev/null && \
+	--gss-mech=${mech} --gss-name=anonymous @$R 2>/dev/null && \
 	{ ec=1 ; eval "${testfailed}"; }
 done
 

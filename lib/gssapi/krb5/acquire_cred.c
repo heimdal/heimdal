@@ -477,8 +477,7 @@ acquire_cred_with_password(OM_uint32 *minor_status,
         kret = krb5_init_creds_init(context, handle->principal, NULL, NULL, 0,
                                     opt, &ctx);
     }
-    if (kret == 0)
-        kret = _krb5_init_creds_set_fast_anon_pkinit_optimistic(context, ctx);
+    /* FAST armor: per [libdefaults] fast_anon_pkinit_armor */
     if (kret == 0)
         kret = krb5_init_creds_set_password(context, ctx, password);
 

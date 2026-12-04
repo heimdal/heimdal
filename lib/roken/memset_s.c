@@ -35,17 +35,34 @@
 int ROKEN_LIB_FUNCTION
 memset_s(void *s, size_t smax, int c, size_t n)
 {
-    volatile unsigned char *p = s;
-
-#ifdef _WIN32
+#if defined(HAVE_MEMSET_EXPLICIT) && HAVE_DECL_MEMSET_EXPLICIT
+    memset_explicit(s, c, n);
+#elif defined(HAVE_EXPLICIT_BZERO) && HAVE_DECL_EXPLICIT_BZERO
+    if (c == 0) {
+	explicit_bzero(s, n);
+    } else {
+	memset(s, c, n);
+	__asm__ __volatile__("" : : "r"(s) : "memory");
+    }
+#elif defined(_WIN32)
     if (c == 0) {
 	SecureZeroMemory(s, n);
-	return 0;
-    }
-#endif
+    } else {
+	volatile unsigned char *p = s;
 
-    while (n--) 
-    	*p++ = c; 
+	while (n--)
+	    *p++ = c;
+    }
+#elif defined(__GNUC__)
+    /* The barrier keeps the compiler from eliding the memset as a dead store */
+    memset(s, c, n);
+    __asm__ __volatile__("" : : "r"(s) : "memory");
+#else
+    volatile unsigned char *p = s;
+
+    while (n--)
+	*p++ = c;
+#endif
 
     return 0;
 }

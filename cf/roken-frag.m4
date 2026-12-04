@@ -183,12 +183,14 @@ AC_CHECK_FUNCS([				\
 	asnprintf				\
 	asprintf				\
 	atexit					\
+	explicit_bzero				\
 	getauxval				\
 	getconfattr				\
 	getprogname				\
 	getrlimit				\
 	issetugid				\
 	memmem					\
+	memset_explicit				\
 	mkdtemp					\
 	mkostemp				\
 	on_exit					\
@@ -408,6 +410,8 @@ AC_CHECK_FUNCS([flock])
 
 AM_CONDITIONAL(have_fnmatch_h,
 	test "$ac_cv_header_fnmatch_h" = yes -a "$ac_cv_func_fnmatch" = yes)
+
+AC_CHECK_DECLS([explicit_bzero, memset_explicit], [], [], [[#include <string.h>]])
 
 AC_FOREACH([rk_func], [strndup strsep strtok_r],
 	[AC_NEED_PROTO([#include <string.h>], rk_func)])

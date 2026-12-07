@@ -125,7 +125,7 @@ HEIMDAL_KRB5_2.0 {
 		krb5_cc_store_cred;
 		krb5_cc_support_switch;
 		krb5_cc_switch;
- 		krb5_cc_set_friendly_name;
+		krb5_cc_set_friendly_name;
 		krb5_change_password;
 		krb5_check_transited;
 		krb5_check_transited_realms;
@@ -193,6 +193,7 @@ HEIMDAL_KRB5_2.0 {
 		krb5_crypto_prf_length;
 		krb5_crypto_length;
 		krb5_crypto_length_iov;
+		_krb5_kex_curve_enabled;
 		krb5_decrypt_iov_ivec;
 		krb5_encrypt_iov_ivec;
 		krb5_enomem;
@@ -568,7 +569,7 @@ HEIMDAL_KRB5_2.0 {
 		krb5_set_dns_canonicalize_hostname;
 		krb5_set_error_message;
 		krb5_set_error_string;
-                _krb5_set_error_message_openssl;
+		_krb5_set_error_message_openssl;
 		krb5_set_extra_addresses;
 		krb5_set_fcache_version;
 		krb5_set_home_dir_access;
@@ -784,6 +785,7 @@ HEIMDAL_KRB5_2.0 {
 		_krb5_pk_load_id;
 		_krb5_pk_mk_ContentInfo;
 		_krb5_pk_octetstring2key;
+		_krb5_pk_set_weak_key_policy;
 		_krb5_plugin_run_f;
 		_krb5_principal2principalname;
 		_krb5_principalname2krb5_principal;
@@ -832,15 +834,15 @@ HEIMDAL_KRB5_2.0 {
 		_krb5_fast_armor_key;
 		_krb5_fast_explicit_armor_key;
 
-                # TGS
-                _krb5_find_capath;
-                _krb5_free_capath;
+		# TGS
+		_krb5_find_capath;
+		_krb5_free_capath;
 
-                # Other
-                _krb5_UI_UTIL_read_pw_string;
-                _krb5_hmac_start_ossl;
-                _krb5_openssl_errors;
-                _krb5_hmac_ossl;
+		# Other
+		_krb5_UI_UTIL_read_pw_string;
+		_krb5_hmac_start_ossl;
+		_krb5_openssl_errors;
+		_krb5_hmac_ossl;
 
 	local:
 		*;

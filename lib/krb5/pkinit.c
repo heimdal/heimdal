@@ -377,8 +377,25 @@ select_dh_group(krb5_context context, EVP_PKEY **params, const char **group,
             if (ret)
                 // XXX More trace/error info would be nice
                 return KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
+            /*
+             * TD-DH-PARAMETERS comes in an unauthenticated KRB-ERROR, so
+             * don't let it downgrade us to a group smaller than we accept.
+             */
+            if (min_bits && EVP_PKEY_get_bits(*params) < (int)min_bits) {
+                _krb5_debug(context, 5, "PKINIT: ignoring KDC-offered DH "
+                            "group of %d bits (minimum is %lu)",
+                            EVP_PKEY_get_bits(*params), min_bits);
+                EVP_PKEY_free(*params);
+                *params = NULL;
+                continue;
+            }
             return 0;
         }
+        krb5_set_error_message(context,
+                               KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED,
+                               N_("PKINIT: KDC offered no acceptable DH "
+                                  "group (minimum is %lu bits)", ""),
+                               min_bits);
         return KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
     }
 
@@ -387,7 +404,8 @@ select_dh_group(krb5_context context, EVP_PKEY **params, const char **group,
                                      "pkinit_dh_use_modp", NULL)) {
         /*
          * Use RFC 3526 Oakley groups (modp_*).  MIT Kerberos only supports
-         * 1024 (disabled by default), 2048, and 4096.  Default to 2048.
+         * 1024 (disabled by default), 2048, and 4096, so with the default
+         * minimum of 3072 bits we use 4096 rather than 3072, for interop.
          */
         if (min_bits == 0 || min_bits <= 2048) {
             *group = "modp_2048";
@@ -800,7 +818,8 @@ build_auth_pack(krb5_context context,
                 krb5_config_get_string(context, NULL, "libdefaults", "moduli",
                                        NULL);
             unsigned long dh_min_bits =
-                krb5_config_get_int_default(context, NULL, 0,
+                krb5_config_get_int_default(context, NULL,
+                                            KRB5_PKINIT_DH_MIN_BITS_DEFAULT,
                                             "libdefaults",
                                             "pkinit_dh_min_bits",
                                             NULL);
@@ -2135,6 +2154,65 @@ _krb5_pk_set_user_id(krb5_context context,
     return ret;
 }
 
+static int
+weak_key_allowed(krb5_context context, const char *section, ...)
+{
+    const char *name;
+    va_list ap;
+    int v = -1;
+
+    va_start(ap, section);
+    while (v == -1 && (name = va_arg(ap, const char *)) != NULL)
+        v = krb5_config_get_bool_default(context, NULL, -1, section,
+                                         "pkinit_allow_ecsig", name, NULL);
+    va_end(ap);
+    return v;
+}
+
+/*
+ * Apply [section] pkinit_allow_ecsig and pkinit_allow_sha1_signatures to the
+ * hx509 context's weak public key and signature algorithm policy, which
+ * applies to all signature verification (certificate paths, CMS, OCSP, CRLs).
+ * Settings not given in krb5.conf keep hx509's own default (disallowed, unless
+ * enabled in hx509.conf).
+ */
+static unsigned int
+weak_key_policy(krb5_context context, const char *section)
+{
+    unsigned int flags;
+    int v;
+
+    flags = hx509_context_get_allowed_weak_keys(context->hx509ctx);
+
+    v = weak_key_allowed(context, section, "P-256", "prime256v1", NULL);
+    if (v == 1)
+        flags |= HX509_ALLOW_KEY_P256;
+    else if (v == 0)
+        flags &= ~HX509_ALLOW_KEY_P256;
+
+    v = weak_key_allowed(context, section, "Ed25519", NULL);
+    if (v == 1)
+        flags |= HX509_ALLOW_KEY_ED25519;
+    else if (v == 0)
+        flags &= ~HX509_ALLOW_KEY_ED25519;
+
+    v = krb5_config_get_bool_default(context, NULL, -1, section,
+                                     "pkinit_allow_sha1_signatures", NULL);
+    if (v == 1)
+        flags |= HX509_ALLOW_SHA1_SIGNATURES;
+    else if (v == 0)
+        flags &= ~HX509_ALLOW_SHA1_SIGNATURES;
+
+    return flags;
+}
+
+KRB5_LIB_FUNCTION void KRB5_LIB_CALL
+_krb5_pk_set_weak_key_policy(krb5_context context, const char *section)
+{
+    hx509_context_set_allowed_weak_keys(context->hx509ctx,
+                                        weak_key_policy(context, section));
+}
+
 KRB5_LIB_FUNCTION krb5_error_code KRB5_LIB_CALL
 _krb5_pk_load_id(krb5_context context,
 		 struct krb5_pk_identity **ret_id,
@@ -2241,6 +2319,8 @@ _krb5_pk_load_id(krb5_context context,
 	}
     } else
 	hx509_context_set_missing_revoke(context->hx509ctx, 1);
+
+    _krb5_pk_set_weak_key_policy(context, "libdefaults");
 
     ret = hx509_verify_init_ctx(context->hx509ctx, &id->verify_ctx);
     if (ret) {
@@ -2478,6 +2558,102 @@ static const char *default_moduli_rfc3526_MODP_group14 =
     "EF15E5FB" "4AAC0B8C" "1CCAA4BE" "754AB572" "8AE9130C" "4C7D0288"
     "0AB9472D" "45565534" "7FFFFFFF" "FFFFFFFF";
 
+static const char *default_moduli_rfc3526_MODP_group15 =
+    /* name */
+    "rfc3526-MODP-group15 "
+    /* bits */
+    "3072 "
+    /* p */
+    "FFFFFFFF" "FFFFFFFF" "C90FDAA2" "2168C234" "C4C6628B" "80DC1CD1"
+    "29024E08" "8A67CC74" "020BBEA6" "3B139B22" "514A0879" "8E3404DD"
+    "EF9519B3" "CD3A431B" "302B0A6D" "F25F1437" "4FE1356D" "6D51C245"
+    "E485B576" "625E7EC6" "F44C42E9" "A637ED6B" "0BFF5CB6" "F406B7ED"
+    "EE386BFB" "5A899FA5" "AE9F2411" "7C4B1FE6" "49286651" "ECE45B3D"
+    "C2007CB8" "A163BF05" "98DA4836" "1C55D39A" "69163FA8" "FD24CF5F"
+    "83655D23" "DCA3AD96" "1C62F356" "208552BB" "9ED52907" "7096966D"
+    "670C354E" "4ABC9804" "F1746C08" "CA18217C" "32905E46" "2E36CE3B"
+    "E39E772C" "180E8603" "9B2783A2" "EC07A28F" "B5C55DF0" "6F4C52C9"
+    "DE2BCBF6" "95581718" "3995497C" "EA956AE5" "15D22618" "98FA0510"
+    "15728E5A" "8AAAC42D" "AD33170D" "04507A33" "A85521AB" "DF1CBA64"
+    "ECFB8504" "58DBEF0A" "8AEA7157" "5D060C7D" "B3970F85" "A6E1E4C7"
+    "ABF5AE8C" "DB0933D7" "1E8C94E0" "4A25619D" "CEE3D226" "1AD2EE6B"
+    "F12FFA06" "D98A0864" "D8760273" "3EC86A64" "521F2B18" "177B200C"
+    "BBE11757" "7A615D6C" "770988C0" "BAD946E2" "08E24FA0" "74E5AB31"
+    "43DB5BFC" "E0FD108E" "4B82D120" "A93AD2CA" "FFFFFFFF" "FFFFFFFF "
+    /* g */
+    "02 "
+    /* q */
+    "7FFFFFFF" "FFFFFFFF" "E487ED51" "10B4611A" "62633145" "C06E0E68"
+    "94812704" "4533E63A" "0105DF53" "1D89CD91" "28A5043C" "C71A026E"
+    "F7CA8CD9" "E69D218D" "98158536" "F92F8A1B" "A7F09AB6" "B6A8E122"
+    "F242DABB" "312F3F63" "7A262174" "D31BF6B5" "85FFAE5B" "7A035BF6"
+    "F71C35FD" "AD44CFD2" "D74F9208" "BE258FF3" "24943328" "F6722D9E"
+    "E1003E5C" "50B1DF82" "CC6D241B" "0E2AE9CD" "348B1FD4" "7E9267AF"
+    "C1B2AE91" "EE51D6CB" "0E3179AB" "1042A95D" "CF6A9483" "B84B4B36"
+    "B3861AA7" "255E4C02" "78BA3604" "650C10BE" "19482F23" "171B671D"
+    "F1CF3B96" "0C074301" "CD93C1D1" "7603D147" "DAE2AEF8" "37A62964"
+    "EF15E5FB" "4AAC0B8C" "1CCAA4BE" "754AB572" "8AE9130C" "4C7D0288"
+    "0AB9472D" "45556216" "D6998B86" "82283D19" "D42A90D5" "EF8E5D32"
+    "767DC282" "2C6DF785" "457538AB" "AE83063E" "D9CB87C2" "D370F263"
+    "D5FAD746" "6D8499EB" "8F464A70" "2512B0CE" "E771E913" "0D697735"
+    "F897FD03" "6CC50432" "6C3B0139" "9F643532" "290F958C" "0BBD9006"
+    "5DF08BAB" "BD30AEB6" "3B84C460" "5D6CA371" "047127D0" "3A72D598"
+    "A1EDADFE" "707E8847" "25C16890" "549D6965" "7FFFFFFF" "FFFFFFFF";
+
+static const char *default_moduli_rfc3526_MODP_group16 =
+    /* name */
+    "rfc3526-MODP-group16 "
+    /* bits */
+    "4096 "
+    /* p */
+    "FFFFFFFF" "FFFFFFFF" "C90FDAA2" "2168C234" "C4C6628B" "80DC1CD1"
+    "29024E08" "8A67CC74" "020BBEA6" "3B139B22" "514A0879" "8E3404DD"
+    "EF9519B3" "CD3A431B" "302B0A6D" "F25F1437" "4FE1356D" "6D51C245"
+    "E485B576" "625E7EC6" "F44C42E9" "A637ED6B" "0BFF5CB6" "F406B7ED"
+    "EE386BFB" "5A899FA5" "AE9F2411" "7C4B1FE6" "49286651" "ECE45B3D"
+    "C2007CB8" "A163BF05" "98DA4836" "1C55D39A" "69163FA8" "FD24CF5F"
+    "83655D23" "DCA3AD96" "1C62F356" "208552BB" "9ED52907" "7096966D"
+    "670C354E" "4ABC9804" "F1746C08" "CA18217C" "32905E46" "2E36CE3B"
+    "E39E772C" "180E8603" "9B2783A2" "EC07A28F" "B5C55DF0" "6F4C52C9"
+    "DE2BCBF6" "95581718" "3995497C" "EA956AE5" "15D22618" "98FA0510"
+    "15728E5A" "8AAAC42D" "AD33170D" "04507A33" "A85521AB" "DF1CBA64"
+    "ECFB8504" "58DBEF0A" "8AEA7157" "5D060C7D" "B3970F85" "A6E1E4C7"
+    "ABF5AE8C" "DB0933D7" "1E8C94E0" "4A25619D" "CEE3D226" "1AD2EE6B"
+    "F12FFA06" "D98A0864" "D8760273" "3EC86A64" "521F2B18" "177B200C"
+    "BBE11757" "7A615D6C" "770988C0" "BAD946E2" "08E24FA0" "74E5AB31"
+    "43DB5BFC" "E0FD108E" "4B82D120" "A9210801" "1A723C12" "A787E6D7"
+    "88719A10" "BDBA5B26" "99C32718" "6AF4E23C" "1A946834" "B6150BDA"
+    "2583E9CA" "2AD44CE8" "DBBBC2DB" "04DE8EF9" "2E8EFC14" "1FBECAA6"
+    "287C5947" "4E6BC05D" "99B2964F" "A090C3A2" "233BA186" "515BE7ED"
+    "1F612970" "CEE2D7AF" "B81BDD76" "2170481C" "D0069127" "D5B05AA9"
+    "93B4EA98" "8D8FDDC1" "86FFB7DC" "90A6C08F" "4DF435C9" "34063199"
+    "FFFFFFFF" "FFFFFFFF "
+    /* g */
+    "02 "
+    /* q */
+    "7FFFFFFF" "FFFFFFFF" "E487ED51" "10B4611A" "62633145" "C06E0E68"
+    "94812704" "4533E63A" "0105DF53" "1D89CD91" "28A5043C" "C71A026E"
+    "F7CA8CD9" "E69D218D" "98158536" "F92F8A1B" "A7F09AB6" "B6A8E122"
+    "F242DABB" "312F3F63" "7A262174" "D31BF6B5" "85FFAE5B" "7A035BF6"
+    "F71C35FD" "AD44CFD2" "D74F9208" "BE258FF3" "24943328" "F6722D9E"
+    "E1003E5C" "50B1DF82" "CC6D241B" "0E2AE9CD" "348B1FD4" "7E9267AF"
+    "C1B2AE91" "EE51D6CB" "0E3179AB" "1042A95D" "CF6A9483" "B84B4B36"
+    "B3861AA7" "255E4C02" "78BA3604" "650C10BE" "19482F23" "171B671D"
+    "F1CF3B96" "0C074301" "CD93C1D1" "7603D147" "DAE2AEF8" "37A62964"
+    "EF15E5FB" "4AAC0B8C" "1CCAA4BE" "754AB572" "8AE9130C" "4C7D0288"
+    "0AB9472D" "45556216" "D6998B86" "82283D19" "D42A90D5" "EF8E5D32"
+    "767DC282" "2C6DF785" "457538AB" "AE83063E" "D9CB87C2" "D370F263"
+    "D5FAD746" "6D8499EB" "8F464A70" "2512B0CE" "E771E913" "0D697735"
+    "F897FD03" "6CC50432" "6C3B0139" "9F643532" "290F958C" "0BBD9006"
+    "5DF08BAB" "BD30AEB6" "3B84C460" "5D6CA371" "047127D0" "3A72D598"
+    "A1EDADFE" "707E8847" "25C16890" "54908400" "8D391E09" "53C3F36B"
+    "C438CD08" "5EDD2D93" "4CE1938C" "357A711E" "0D4A341A" "5B0A85ED"
+    "12C1F4E5" "156A2674" "6DDDE16D" "826F477C" "97477E0A" "0FDF6553"
+    "143E2CA3" "A735E02E" "CCD94B27" "D04861D1" "119DD0C3" "28ADF3F6"
+    "8FB094B8" "67716BD7" "DC0DEEBB" "10B8240E" "68034893" "EAD82D54"
+    "C9DA754C" "46C7EEE0" "C37FDBEE" "48536047" "A6FA1AE4" "9A0318CC"
+    "FFFFFFFF" "FFFFFFFF";
+
 KRB5_LIB_FUNCTION krb5_error_code KRB5_LIB_CALL
 _krb5_parse_moduli(krb5_context context, const char *file,
 		   struct krb5_dh_moduli ***moduli)
@@ -2491,25 +2667,34 @@ _krb5_parse_moduli(krb5_context context, const char *file,
 
     *moduli = NULL;
 
-    m = calloc(1, sizeof(m[0]) * 3);
-    if (m == NULL)
-	return krb5_enomem(context);
+    {
+        /*
+         * Built-in groups.  The first one is the default when no minimum
+         * size is configured, and selection by minimum size picks the first
+         * one that is large enough, so list them in order of preference.
+         */
+        static const char **builtins[] = {
+            &default_moduli_rfc3526_MODP_group15,
+            &default_moduli_rfc3526_MODP_group16,
+            &default_moduli_rfc3526_MODP_group14,
+            &default_moduli_RFC2412_MODP_group2,
+        };
+        size_t i;
 
-    strlcpy(buf, default_moduli_rfc3526_MODP_group14, sizeof(buf));
-    ret = _krb5_parse_moduli_line(context, "builtin", 1, buf,  &m[0]);
-    if (ret) {
-	_krb5_free_moduli(m);
-	return ret;
-    }
-    n++;
+        m = calloc(sizeof(builtins) / sizeof(builtins[0]) + 1, sizeof(m[0]));
+        if (m == NULL)
+            return krb5_enomem(context);
 
-    strlcpy(buf, default_moduli_RFC2412_MODP_group2, sizeof(buf));
-    ret = _krb5_parse_moduli_line(context, "builtin", 1, buf,  &m[1]);
-    if (ret) {
-	_krb5_free_moduli(m);
-	return ret;
+        for (i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
+            strlcpy(buf, *builtins[i], sizeof(buf));
+            ret = _krb5_parse_moduli_line(context, "builtin", 1, buf, &m[n]);
+            if (ret) {
+                _krb5_free_moduli(m);
+                return ret;
+            }
+            n++;
+        }
     }
-    n++;
 
 
     if (file == NULL)
@@ -2573,21 +2758,16 @@ _krb5_dh_group_ok(krb5_context context, unsigned long bits,
 		  struct krb5_dh_moduli **moduli,
 		  char **name)
 {
-    unsigned long dh_min_bits = krb5_config_get_int_default(context, NULL, 0,
-                                                            "libdefaults",
-                                                            "pkinit_dh_min_bits",
-                                                            NULL);
     int i;
 
     if (name)
 	*name = NULL;
 
-    if (dh_min_bits > 0 && bits < dh_min_bits) {
-        krb5_set_error_message(context,
-                               KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED,
-                               N_("PKINIT: DH group parameter not ok (group too small)", ""));
-        return KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
-    }
+    if (bits == 0)
+        bits = krb5_config_get_int_default(context, NULL,
+                                           KRB5_PKINIT_DH_MIN_BITS_DEFAULT,
+                                           "libdefaults",
+                                           "pkinit_dh_min_bits", NULL);
 
     for (i = 0; moduli[i] != NULL; i++) {
 	if (der_heim_integer_cmp(&moduli[i]->g, g) == 0 &&
@@ -2665,16 +2845,31 @@ krb5_get_init_creds_opt_set_pkinit_allowed_algs(krb5_context context,
          * Signature algorithm preferences select certificates by public key
          * algorithm OID.
          */
-        if (strcasecmp(sig_alg, "ed25519") == 0)
+        unsigned int allowed = weak_key_policy(context, "libdefaults");
+
+        if (strcasecmp(sig_alg, "ed25519") == 0) {
+            if (!(allowed & HX509_ALLOW_KEY_ED25519)) {
+                krb5_set_error_message(context, KRB5_KDC_ERR_INVALID_HASH_ALG,
+                                       "PKINIT: Signature/key algorithm Ed25519 is disabled");
+                return KRB5_KDC_ERR_INVALID_HASH_ALG;
+            }
             oid = ASN1_OID_ID_ED25519;
-        else if (strcasecmp(sig_alg, "ed448") == 0)
+        } else if (strcasecmp(sig_alg, "ed448") == 0) {
             oid = ASN1_OID_ID_ED448;
-        else if (strcasecmp(sig_alg, "rsa") == 0 ||
-                 strcasecmp(sig_alg, "rsa-sha256") == 0)
+        } else if (strcasecmp(sig_alg, "rsa") == 0 ||
+                   strcasecmp(sig_alg, "rsa-sha256") == 0) {
             oid = &asn1_oid_id_pkcs1_rsaEncryption;
-        else if ((oid = _krb5_ec_nidname2heim_oid(sig_alg)) == NULL) {
+        } else if ((oid = _krb5_ec_nidname2heim_oid(context, sig_alg)) == NULL ||
+                   oid == &asn1_oid_id_X25519 || oid == &asn1_oid_id_X448) {
+            /* X25519/X448 are key agreement only; use Ed25519/Ed448 */
             krb5_set_error_message(context, KRB5_KDC_ERR_INVALID_HASH_ALG,
                                    "PKINIT: Signature/key algorithm %s unknown",
+                                   sig_alg);
+            return KRB5_KDC_ERR_INVALID_HASH_ALG;
+        } else if (oid == &asn1_oid_id_ec_group_secp256r1 &&
+                   !(allowed & HX509_ALLOW_KEY_P256)) {
+            krb5_set_error_message(context, KRB5_KDC_ERR_INVALID_HASH_ALG,
+                                   "PKINIT: Signature/key algorithm %s is disabled",
                                    sig_alg);
             return KRB5_KDC_ERR_INVALID_HASH_ALG;
         }
@@ -2682,7 +2877,7 @@ krb5_get_init_creds_opt_set_pkinit_allowed_algs(krb5_context context,
     }
 
     if (dh_alg) {
-        if ((oid = _krb5_ec_nidname2heim_oid(dh_alg))) {
+        if ((oid = _krb5_ec_nidname2heim_oid(context, dh_alg))) {
             opt->opt_private->pk_init_ctx->keyex = USE_ECDH;
         } else if (strncmp(dh_alg, "modp", sizeof("modp") - 1) == 0) {
             oid = &asn1_oid_id_dhpublicnumber;

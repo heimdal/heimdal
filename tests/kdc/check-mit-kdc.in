@@ -329,8 +329,8 @@ echo "Test 1 PASSED"
 #
 echo "=== Test 2: Heimdal kinit with PKINIT against MIT KDC (negotiate ECDH curve) ==="
 
-# Note that MIT does not support X25519, but Heimdal prefers X225519, but we
-# should negotiate to P-256:
+# Note that MIT does not support X448, which Heimdal prefers, so we should
+# negotiate P-384:
 ${kinit} -C FILE:${objdir}/mit-user.pem foo@${R} 2>/dev/null || { ec=1;  eval "${testfailed}"; }
 ${klist} || { ec=1; eval "${testfailed}"; }
 ${klist} | grep "krbtgt/${R}@${R}" > /dev/null || { ec=1; echo "No TGT found"; eval "${testfailed}"; }

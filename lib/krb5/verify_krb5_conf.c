@@ -385,6 +385,11 @@ struct entry all_strings[] = {
     { NULL, 0, NULL, 0 }
 };
 
+struct entry all_booleans[] = {
+    { "", krb5_config_string, check_boolean, 0 },
+    { NULL, 0, NULL, 0 }
+};
+
 struct entry all_boolean[] = {
     { "", krb5_config_string, check_boolean, 0 },
     { NULL, 0, NULL, 0 }
@@ -449,7 +454,12 @@ struct entry libdefaults_entries[] = {
     { "moduli", krb5_config_string, NULL, 0 },
     { "name_canon_rules", krb5_config_string, NULL, 0 },
     { "no-addresses", krb5_config_string, check_boolean, 0 },
-    { "pkinit_dh_min_bits", krb5_config_string, NULL, 0 },
+    { "openssl_cnf", krb5_config_string, NULL, 0 },
+    { "openssl_propq", krb5_config_string, NULL, 0 },
+    { "pkinit_allow_ecdh", krb5_config_list, all_booleans, 0 },
+    { "pkinit_allow_ecsig", krb5_config_list, all_booleans, 0 },
+    { "pkinit_allow_sha1_signatures", krb5_config_string, check_boolean, 0 },
+    { "pkinit_dh_min_bits", krb5_config_string, check_numeric, 0 },
     { "plugin_dir", krb5_config_string, check_directory, 0 },
     { "proxiable", krb5_config_string, check_boolean, 0 },
     { "renew_lifetime", krb5_config_string, check_time, 0 },
@@ -596,7 +606,10 @@ struct entry kdc_entries[] = {
     { "max-kdc-datagram-reply-length", krb5_config_string, check_bytes, 0 },
     { "max-request", krb5_config_string, check_bytes, 0 },
     { "num-kdc-processes", krb5_config_string, check_numeric, 0 },
+    { "pkinit_allow_ecdh", krb5_config_list, all_booleans, 0 },
+    { "pkinit_allow_ecsig", krb5_config_list, all_booleans, 0 },
     { "pkinit_allow_proxy_certificate", krb5_config_string, check_boolean, 0 },
+    { "pkinit_allow_sha1_signatures", krb5_config_string, check_boolean, 0 },
     { "pkinit_anchors", krb5_config_string, NULL, 0 },
     { "pkinit_dh_min_bits", krb5_config_string, check_numeric, 0 },
     { "pkinit_identity", krb5_config_string, NULL, 0 },

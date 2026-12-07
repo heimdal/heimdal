@@ -201,19 +201,16 @@ gen_eph_for_peer_spki(astgs_request_t r, SubjectPublicKeyInfo *spki,
 
     switch (EVP_PKEY_base_id(*peer)) {
     case EVP_PKEY_X25519:
-        kdc_audit_addkv((kdc_request_t)r, 0, "keyagreement", "x25519");
-        if (!krb5_config_get_bool_default(r->context, NULL, 1, "kdc",
-                                          "pkinit_allow_ecdh", "x25519",
-                                          NULL)) {
+        kdc_audit_addkv((kdc_request_t)r, 0, "keyagreement", "X25519");
+        if (!_krb5_kex_curve_enabled(r->context, "kdc", "X25519")) {
             _kdc_set_e_text(r, "PKINIT: X25519 not allowed");
             ret = KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
             goto out;
         }
         break;
     case EVP_PKEY_X448:
-        kdc_audit_addkv((kdc_request_t)r, 0, "keyagreement", "x448");
-        if (!krb5_config_get_bool_default(r->context, NULL, 1, "kdc",
-                                          "pkinit_allow_ecdh", "x448", NULL)) {
+        kdc_audit_addkv((kdc_request_t)r, 0, "keyagreement", "X448");
+        if (!_krb5_kex_curve_enabled(r->context, "kdc", "X448")) {
             _kdc_set_e_text(r, "PKINIT: X448 not allowed");
             ret = KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
             goto out;
@@ -229,8 +226,7 @@ gen_eph_for_peer_spki(astgs_request_t r, SubjectPublicKeyInfo *spki,
             goto out;
         }
         kdc_audit_addkv((kdc_request_t)r, 0, "keyagreement", "%s", curve);
-        if (!krb5_config_get_bool_default(r->context, NULL, 1, "kdc",
-                                          "pkinit_allow_ecdh", curve, NULL)) {
+        if (!_krb5_kex_curve_enabled(r->context, "kdc", curve)) {
             _kdc_set_e_text(r, "PKINIT: ECDH curve not allowed: %s", curve);
             ret = KRB5_KDC_ERR_DH_KEY_PARAMETERS_NOT_ACCEPTED;
             goto out;
@@ -239,9 +235,7 @@ gen_eph_for_peer_spki(astgs_request_t r, SubjectPublicKeyInfo *spki,
         }
     case EVP_PKEY_DH:
     case EVP_PKEY_DHX: {
-        int minbits = krb5_config_get_int_default(r->context, NULL, 0,
-                                                  "kdc", "pkinit_dh_min_bits",
-                                                  NULL);
+        int minbits = r->config->pkinit_dh_min_bits;
         int bits;
 
         /*
@@ -2377,6 +2371,9 @@ krb5_kdc_pk_initialize(krb5_context context,
 	config->enable_pkinit = 0;
 	return ret;
     }
+
+    /* [kdc] pkinit_allow_ecsig overrides [libdefaults] pkinit_allow_ecsig */
+    _krb5_pk_set_weak_key_policy(context, "kdc");
 
     {
 	hx509_query *q;

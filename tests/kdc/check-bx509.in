@@ -117,7 +117,7 @@ mkdir -p authz_dir
 
 # Generate JWT signing keys upfront (needed before config file is read)
 echo "Generating JWT signing keys"
-openssl genpkey -algorithm RSA -out ${objdir}/jwt_sign.pem -pkeyopt rsa_keygen_bits:2048 2>/dev/null ||
+openssl genpkey -algorithm RSA -out ${objdir}/jwt_sign.pem -pkeyopt rsa_keygen_bits:3072 2>/dev/null ||
     { echo "Failed to generate JWT signing key"; exit 2; }
 openssl pkey -in ${objdir}/jwt_sign.pem -pubout -out ${objdir}/jwt_sign_pub.pem 2>/dev/null ||
     { echo "Failed to extract JWT public key"; exit 2; }
@@ -236,7 +236,7 @@ echo "Setting up certificates"
 $hxtool ca  --issue-ca --self-signed --type=pkinit-kdc          \
             --ku=digitalSignature --ku=keyCertSign --ku=cRLSign \
             --pk-init-principal=krbtgt/${R}@${R}                \
-            --generate-key=rsa --key-bits=1024                  \
+            --generate-key=rsa --key-bits=3072                  \
             --subject="OU=Users,CN=KDC,${DCs}"                  \
             --certificate=PEM-FILE:"${objdir}/user-issuer.pem" ||
     { echo "failed to setup CA certificate"; exit 2; }
@@ -255,14 +255,14 @@ EOF
 
 $hxtool ca  --issue-ca --self-signed                                \
             --ku=digitalSignature --ku=keyCertSign --ku=cRLSign     \
-            --generate-key=rsa --key-bits=1024                      \
+            --generate-key=rsa --key-bits=3072                      \
             --subject="OU=Servers,CN=KDC,${DCs}"                    \
             --certificate=PEM-FILE:"${objdir}/server-issuer.pem" ||
     { echo "failed to setup CA certificate"; exit 2; }
 
 $hxtool ca  --issue-ca --self-signed                                \
             --ku=digitalSignature --ku=keyCertSign --ku=cRLSign     \
-            --generate-key=rsa --key-bits=1024                      \
+            --generate-key=rsa --key-bits=3072                      \
             --subject="OU=Users,CN=KDC,${DCs}"                      \
             --certificate=PEM-FILE:"${objdir}/mixed-issuer.pem" ||
     { echo "failed to setup CA certificate"; exit 2; }
@@ -270,7 +270,7 @@ $hxtool ca  --issue-ca --self-signed                                \
 $hxtool ca  --issue-ca --type=https-negotiate-server                \
             --ca-certificate=PEM-FILE:"${objdir}/server-issuer.pem" \
             --ku=digitalSignature --pk-init-principal=HTTP/${server}@${R}\
-            --generate-key=rsa --key-bits=1024 --subject=""         \
+            --generate-key=rsa --key-bits=3072 --subject=""         \
             --certificate=PEM-FILE:"${objdir}/bx509.pem" ||
     { echo "failed to setup CA certificate"; exit 2; }
 
@@ -332,7 +332,7 @@ $test_csr_authorizer --server --daemon ||
 test_csr_authorizer_pid=`getpid test_csr_authorizer`
 
 # Make a CSR for foo@$R
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der" --kerberos=foo@$R \
                         ${objdir}/req ||
     { echo "Failed to make a CSR"; exit 2; }
@@ -348,7 +348,7 @@ $test_csr_authorizer PKCS10:${objdir}/req foo@$R ||
     { echo "CSR authorizer IPC service rejected foo@$R"; exit 2; }
 
 # Make a CSR for bar@$R
-$hxtool request-create  --subject='' --key-bits=1024 \
+$hxtool request-create  --subject='' --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der" --kerberos=bar@$R \
                         ${objdir}/req ||
     { echo "Failed to make a CSR"; exit 2; }
@@ -363,7 +363,7 @@ $test_csr_authorizer PKCS10:${objdir}/req foo@$R &&
     { echo "CSR authorizer IPC service accepted foo@$R"; exit 2; }
 
 # Make a CSR for foo@$R and bar@$R
-$hxtool request-create  --subject='' --key-bits=1024 \
+$hxtool request-create  --subject='' --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der" \
                         --kerberos=foo@$R --kerberos=bar@$R \
                         ${objdir}/req ||
@@ -384,7 +384,7 @@ $test_csr_authorizer PKCS10:${objdir}/req foo@$R san_pkinit=foo@$R san_pkinit=ba
     { echo "CSR authorizer IPC service partial approval check fail"; exit 2; }
 
 echo "Making a plain CSR"
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der" "${objdir}/req" ||
     { echo "Failed to make a CSR"; exit 2; }
 
@@ -407,7 +407,7 @@ $hxtool acert --expr="%{certificate.subject} == \"OU=Users,CN=KDC,$DCs\""   \
 echo "Testing other cert issuance KDC CA"
 csr_revoke
 # https server cert
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der"                    \
                         --eku=id_pkix_kp_serverAuth                     \
                         --dnsname=foo.test.h5l.se "${objdir}/req" ||
@@ -426,7 +426,7 @@ $hxtool acert --expr="%{certificate.subject} == \"OU=Servers,CN=KDC,$DCs\""   \
               --lacks-private-key "FILE:${objdir}/server.pem" ||
     { echo "Trivial offline CA test failed (issuer private keys included!!)"; exit 2; }
 # email cert
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der"                    \
                         --eku=id_pkix_kp_clientAuth                     \
                         --email=foo@test.h5l.se "${objdir}/req" ||
@@ -493,7 +493,7 @@ rm -f trivial.pem server.pem email.pem
 
 echo "Making a plain CSR (with BasicConstraints requesting CA cert)"
 csr_revoke
-$hxtool request-create  --subject='CN=H5LCA' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='CN=H5LCA' --generate-key=rsa --key-bits=3072 \
                         --ca --key=FILE:"${objdir}/k.der" "${objdir}/req" ||
     { echo "Failed to make a CSR"; exit 2; }
 
@@ -513,7 +513,7 @@ fi
 
 echo "Making a plain CSR (with BasicConstraints requesting EE cert)"
 csr_revoke
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --ee --key=FILE:"${objdir}/k.der" "${objdir}/req" ||
     { echo "Failed to make a CSR"; exit 2; }
 
@@ -542,7 +542,7 @@ fi
 
 echo "Making a plain CSR"
 csr_revoke
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=FILE:"${objdir}/k.der" "${objdir}/req" ||
     { echo "Failed to make a CSR"; exit 2; }
 
@@ -701,58 +701,59 @@ else
     exit 1
 fi
 
-echo "Making an Ed25519 CSR"
+# Ed25519 is disabled by default, so test Ed448 instead.
+echo "Making an Ed448 CSR"
 csr_revoke
-$hxtool request-create  --subject='' --generate-key=ed25519 \
-                        --key=FILE:"${objdir}/k-ed25519.der" "${objdir}/req-ed25519" ||
-    { echo "Failed to make an Ed25519 CSR"; exit 2; }
+$hxtool request-create  --subject='' --generate-key=ed448 \
+                        --key=FILE:"${objdir}/k-ed448.der" "${objdir}/req-ed448" ||
+    { echo "Failed to make an Ed448 CSR"; exit 2; }
 
-echo "Fetching a trivial user certificate with Ed25519 key"
-csr=$($rkbase64 -- ${objdir}/req-ed25519 | $rkvis -h --stdin)
+echo "Fetching a trivial user certificate with Ed448 key"
+csr=$($rkbase64 -- ${objdir}/req-ed448 | $rkvis -h --stdin)
 token=$(KRB5CCNAME=$cache $gsstoken HTTP@$server)
-if (set -vx; get_cert '' -sf -o "${objdir}/trivial-ed25519.pem"); then
-    $hxtool print --content "FILE:${objdir}/trivial-ed25519.pem"
-    # Check that the certificate has an Ed25519 public key
-    if openssl x509 -in "${objdir}/trivial-ed25519.pem" -noout -text | grep -q "Public Key Algorithm: ED25519"; then
-        echo 'Certificate has Ed25519 public key!'
+if (set -vx; get_cert '' -sf -o "${objdir}/trivial-ed448.pem"); then
+    $hxtool print --content "FILE:${objdir}/trivial-ed448.pem"
+    # Check that the certificate has an Ed448 public key
+    if openssl x509 -in "${objdir}/trivial-ed448.pem" -noout -text | grep -q "Public Key Algorithm: ED448"; then
+        echo 'Certificate has Ed448 public key!'
     else
-        echo 'FAIL: Certificate does not have Ed25519 public key'
+        echo 'FAIL: Certificate does not have Ed448 public key'
         exit 1
     fi
     if $hxtool acert --end-entity                                            \
                     --expr="%{certificate.subject} == \"CN=foo,$DCs\""  \
-                    -P "foo@${R}" "FILE:${objdir}/trivial-ed25519.pem"; then
-        echo 'Successfully obtained an Ed25519 client certificate!'
+                    -P "foo@${R}" "FILE:${objdir}/trivial-ed448.pem"; then
+        echo 'Successfully obtained an Ed448 client certificate!'
     else
-        echo 'FAIL: Obtained an Ed25519 certificate w/o expected PKINIT SAN)'
+        echo 'FAIL: Obtained an Ed448 certificate w/o expected PKINIT SAN)'
         exit 1
     fi
 else
-    echo 'Failed to get an Ed25519 certificate!'
+    echo 'Failed to get an Ed448 certificate!'
     exit 1
 fi
 
-echo "Fetching an Ed25519 server certificate with one dNSName SAN"
+echo "Fetching an Ed448 server certificate with one dNSName SAN"
 csr_grant san_dnsname $server foo@${R}
-csr=$($rkbase64 -- ${objdir}/req-ed25519 | $rkvis -h --stdin)
+csr=$($rkbase64 -- ${objdir}/req-ed448 | $rkvis -h --stdin)
 token=$(KRB5CCNAME=$cache $gsstoken HTTP@$server)
-if (set -vx; get_cert "&dNSName=$server" -sf -o "${objdir}/server-ed25519.pem"); then
-    $hxtool print --content "FILE:${objdir}/server-ed25519.pem"
-    # Check that the certificate has an Ed25519 public key
-    if openssl x509 -in "${objdir}/server-ed25519.pem" -noout -text | grep -q "Public Key Algorithm: ED25519"; then
-        echo 'Server certificate has Ed25519 public key!'
+if (set -vx; get_cert "&dNSName=$server" -sf -o "${objdir}/server-ed448.pem"); then
+    $hxtool print --content "FILE:${objdir}/server-ed448.pem"
+    # Check that the certificate has an Ed448 public key
+    if openssl x509 -in "${objdir}/server-ed448.pem" -noout -text | grep -q "Public Key Algorithm: ED448"; then
+        echo 'Server certificate has Ed448 public key!'
     else
-        echo 'FAIL: Server certificate does not have Ed25519 public key'
+        echo 'FAIL: Server certificate does not have Ed448 public key'
         exit 1
     fi
-    if $hxtool acert --end-entity -D $server "FILE:${objdir}/server-ed25519.pem"; then
-        echo 'Successfully obtained an Ed25519 server certificate!'
+    if $hxtool acert --end-entity -D $server "FILE:${objdir}/server-ed448.pem"; then
+        echo 'Successfully obtained an Ed448 server certificate!'
     else
-        echo 'Got a broken Ed25519 server certificate'
+        echo 'Got a broken Ed448 server certificate'
         exit 1
     fi
 else
-    echo 'Failed to get an Ed25519 server certificate!'
+    echo 'Failed to get an Ed448 server certificate!'
     exit 1
 fi
 
@@ -1152,7 +1153,7 @@ fi
 
 echo "Fetch negotiate token (pre-test)"
 # Do what /bnegotiate does, roughly, prior to testing /bnegotiate
-$hxtool request-create  --subject='' --generate-key=rsa --key-bits=1024 \
+$hxtool request-create  --subject='' --generate-key=rsa --key-bits=3072 \
                         --key=PEM-FILE:"${objdir}/k.pem" "${objdir}/req" ||
     { echo "Failed to make a CSR"; exit 2; }
 $test_kdc_ca -a bx509 -A foo@${R} PKCS10:${objdir}/req       \

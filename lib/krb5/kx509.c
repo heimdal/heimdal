@@ -489,7 +489,7 @@ krb5_kx509_ctx_gen_key(krb5_context context,
          * will have to be a magic value that allows us to pick from some small
          * set of curves (e.g., 255 == Curve25519).
          */
-        gen_bits = krb5_config_get_int_default(context, NULL, 2048,
+        gen_bits = krb5_config_get_int_default(context, NULL, 3072,
                                                "libdefaults",
                                                "kx509_gen_rsa_key_size", NULL);
     }

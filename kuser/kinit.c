@@ -220,7 +220,7 @@ static struct getargs args[] = {
       "request given PKINIT key agreement algorithm", "ALGORITHM" },
 
     { "signature-algorithm",	0,  arg_string, &sig_alg,
-      "prefer PKINIT certificate with given key algorithm (ed25519, ed448, rsa)", "ALGORITHM" },
+      "prefer PKINIT certificate with given key algorithm (ed448, rsa; ed25519 if allowed)", "ALGORITHM" },
 
     { "kdf",	0,  arg_string, &kdf_alg,
       "request given PKINIT key derivation algorithm", "ALGORITHM" },

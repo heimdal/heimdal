@@ -1,6 +1,6 @@
 EXPORTS
-        krb524_convert_creds_kdc
-        krb524_convert_creds_kdc_ccache
+	krb524_convert_creds_kdc
+	krb524_convert_creds_kdc_ccache
 	krb5_abort
 	krb5_abortx
 	krb5_acl_match_file
@@ -73,7 +73,7 @@ EXPORTS
 	krb5_c_make_random_key
 	krb5_c_prf
 	krb5_c_prf_length
-        krb5_c_random_make_octets       ;!
+	krb5_c_random_make_octets	;!
 	krb5_c_set_checksum
 	krb5_c_valid_cksumtype
 	krb5_c_valid_enctype
@@ -86,7 +86,7 @@ EXPORTS
 	krb5_cc_close
 	krb5_cc_configured_default_name
 	krb5_cc_copy_cache
-	krb5_cc_copy_creds      ;!
+	krb5_cc_copy_creds	;!
 	krb5_cc_copy_match_f
 	krb5_cc_default
 	krb5_cc_default_sub
@@ -107,7 +107,7 @@ EXPORTS
 	krb5_cc_get_type
 	krb5_cc_get_version
 	krb5_cc_initialize
-        krb5_cc_last_change_time
+	krb5_cc_last_change_time
 	krb5_cc_move
 	krb5_cc_new_unique
 	krb5_cc_next_cred
@@ -125,7 +125,7 @@ EXPORTS
 	krb5_cc_store_cred
 	krb5_cc_support_switch
 	krb5_cc_switch
- 	krb5_cc_set_friendly_name
+	krb5_cc_set_friendly_name
 	krb5_change_password
 	krb5_check_transited
 	krb5_check_transited_realms
@@ -142,7 +142,7 @@ EXPORTS
 	krb5_compare_creds
 	krb5_config_file_free
 	krb5_config_free_strings
-;       _krb5_config_get
+;	_krb5_config_get
 	krb5_config_get_bool
 	krb5_config_get_bool_default
 	krb5_config_get_int
@@ -172,7 +172,7 @@ EXPORTS
 	krb5_copy_address
 	krb5_copy_addresses
 	krb5_copy_checksum
-        krb5_copy_context
+	krb5_copy_context
 	krb5_copy_creds
 	krb5_copy_creds_contents
 	krb5_copy_data
@@ -197,18 +197,19 @@ EXPORTS
 	krb5_crypto_prf_length
 	krb5_crypto_length
 	krb5_crypto_length_iov
+	_krb5_kex_curve_enabled
 	krb5_decrypt_iov_ivec
 	krb5_encrypt_iov_ivec
 	krb5_data_alloc
 	krb5_data_cmp
 	krb5_data_copy
-        krb5_data_ct_cmp
+	krb5_data_ct_cmp
 	krb5_data_free
 	krb5_data_realloc
 	krb5_data_zero
 	krb5_debug
 	_krb5_debug
-        _krb5_debug_openssl
+	_krb5_debug_openssl
 	krb5_decode_Authenticator
 	krb5_decode_ETYPE_INFO2
 	krb5_decode_ETYPE_INFO
@@ -245,7 +246,7 @@ EXPORTS
 	krb5_enctype_to_string
 	krb5_enctype_valid
 	krb5_enctypes_compatible_keys
-        krb5_enomem
+	krb5_enomem
 	krb5_err
 	krb5_error_from_rd_error
 	krb5_errx
@@ -266,7 +267,7 @@ EXPORTS
 	krb5_free_creds_contents
 	krb5_free_data
 	krb5_free_data_contents
-        krb5_free_default_realm
+	krb5_free_default_realm
 	krb5_free_error
 	krb5_free_error_contents
 	krb5_free_error_string
@@ -359,7 +360,7 @@ EXPORTS
 	krb5_get_renewed_creds
 	krb5_get_server_rcache
 	krb5_get_use_admin_kdc
-        krb5_get_validated_creds        ;!
+	krb5_get_validated_creds	;!
 	krb5_get_warn_dest
 	krb5_get_wrapped_length
 	krb5_getportbyname
@@ -411,7 +412,7 @@ EXPORTS
 	krb5_kt_get_full_name
 	krb5_kt_get_name
 	krb5_kt_get_type
-        krb5_kt_have_content
+	krb5_kt_have_content
 	krb5_kt_next_entry
 	krb5_kt_read_service_key
 	krb5_kt_register
@@ -420,13 +421,13 @@ EXPORTS
 	krb5_kt_start_seq_get
 	krb5_kuserok
 	krb5_kx509
-        krb5_kx509_ctx_add_eku
-        krb5_kx509_ctx_add_san_dns_name
-        krb5_kx509_ctx_add_san_ms_upn
-        krb5_kx509_ctx_add_san_pkinit
-        krb5_kx509_ctx_add_san_registeredID
-        krb5_kx509_ctx_add_san_rfc822Name
-        krb5_kx509_ctx_add_san_xmpp
+	krb5_kx509_ctx_add_eku
+	krb5_kx509_ctx_add_san_dns_name
+	krb5_kx509_ctx_add_san_ms_upn
+	krb5_kx509_ctx_add_san_pkinit
+	krb5_kx509_ctx_add_san_registeredID
+	krb5_kx509_ctx_add_san_rfc822Name
+	krb5_kx509_ctx_add_san_xmpp
 	krb5_kx509_ctx_free
 	krb5_kx509_ctx_init
 	krb5_kx509_ctx_set_csr_der
@@ -469,7 +470,7 @@ EXPORTS
 	krb5_parse_nametype
 	krb5_passwd_result_to_string
 	krb5_password_key_proc
-        krb5_get_permitted_enctypes
+	krb5_get_permitted_enctypes
 	krb5_plugin_register
 	krb5_prepend_config_files
 	krb5_prepend_config_files_default
@@ -614,7 +615,7 @@ EXPORTS
 	krb5_storage_set_byteorder
 	krb5_storage_set_eof_code
 	krb5_storage_set_flags
-        krb5_storage_set_max_alloc
+	krb5_storage_set_max_alloc
 	krb5_storage_to_data
 	krb5_storage_truncate
 	krb5_storage_write
@@ -719,35 +720,35 @@ EXPORTS
 	initialize_k5e1_error_table_r
 	initialize_k5e1_error_table
 
-        ; variables
-	krb5_mcc_ops            DATA
-	krb5_acc_ops            DATA
-	krb5_fcc_ops            DATA
+	; variables
+	krb5_mcc_ops		DATA
+	krb5_acc_ops		DATA
+	krb5_fcc_ops		DATA
 #ifdef HAVE_SCC
-	krb5_scc_ops            DATA
+	krb5_scc_ops		DATA
 #endif
 #ifdef HAVE_KCM
-	krb5_kcm_ops            DATA
+	krb5_kcm_ops		DATA
 #endif
 #ifdef HAVE_KEYUTILS
-	krb5_krcc_ops           DATA
+	krb5_krcc_ops		DATA
 #endif
-	krb5_wrfkt_ops          DATA
-	krb5_mkt_ops            DATA
-	krb5_akf_ops            DATA
-	krb5_any_ops            DATA
-	heimdal_version         DATA
-	heimdal_long_version    DATA
-	krb5_config_file        DATA
-	krb5_defkeyname         DATA
-	krb5_cc_type_api        DATA
-	krb5_cc_type_file       DATA
-	krb5_cc_type_memory     DATA
-	krb5_cc_type_kcm        DATA
-	krb5_cc_type_keyring    DATA
-	krb5_cc_type_scc        DATA
+	krb5_wrfkt_ops		DATA
+	krb5_mkt_ops		DATA
+	krb5_akf_ops		DATA
+	krb5_any_ops		DATA
+	heimdal_version		DATA
+	heimdal_long_version	DATA
+	krb5_config_file	DATA
+	krb5_defkeyname		DATA
+	krb5_cc_type_api	DATA
+	krb5_cc_type_file	DATA
+	krb5_cc_type_memory	DATA
+	krb5_cc_type_kcm	DATA
+	krb5_cc_type_keyring	DATA
+	krb5_cc_type_scc	DATA
 
-        ; Shared with GSSAPI krb5
+	; Shared with GSSAPI krb5
 	_krb5_crc_init_table
 	_krb5_crc_update
 	_krb5_get_krbtgt
@@ -779,7 +780,7 @@ EXPORTS
 	_krb5_dh_group_ok
 	_krb5_get_host_realm_int
 	_krb5_get_int
-        _krb5_get_int64
+	_krb5_get_int64
 	_krb5_pac_sign
 	_krb5_pac_get_attributes_info
 	_krb5_pac_get_canon_principal
@@ -792,6 +793,7 @@ EXPORTS
 	_krb5_pk_load_id
 	_krb5_pk_mk_ContentInfo
 	_krb5_pk_octetstring2key
+	_krb5_pk_set_weak_key_policy
 	_krb5_plugin_run_f
 	_krb5_enctype_requires_random_salt
 	_krb5_principal2principalname
@@ -806,7 +808,7 @@ EXPORTS
 	_krb5_make_pa_enc_challenge
 	_krb5_validate_pa_enc_challenge
 
-        ; kinit helper
+	; kinit helper
 	krb5_get_init_creds_opt_set_pkinit_user_certs
 	krb5_pk_enterprise_cert
 
@@ -846,11 +848,11 @@ EXPORTS
 	krb5_cc_type_dcc
 	krb5_dcc_ops
 	_krb5_expand_path_tokensv
-        _krb5_find_capath
-        _krb5_free_capath
+	_krb5_find_capath
+	_krb5_free_capath
 
-        ; Other
-        _krb5_UI_UTIL_read_pw_string
-        _krb5_hmac_start_ossl
-        _krb5_openssl_errors
-        _krb5_hmac_ossl
+	; Other
+	_krb5_UI_UTIL_read_pw_string
+	_krb5_hmac_start_ossl
+	_krb5_openssl_errors
+	_krb5_hmac_ossl

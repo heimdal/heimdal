@@ -207,6 +207,54 @@ test_signature_only(krb5_context context,
 }
 
 /*
+ * The RFC test vectors use keys that hx509 refuses by default (a 2048-bit RSA
+ * key, a P-256 key, and an Ed25519 key; see hx509.conf(5)).  Check that they
+ * are refused for that reason.
+ */
+static int
+test_weak_key_rejected(krb5_context context,
+                       const char *name,
+                       const char *token,
+                       const char *pubkey_pem)
+{
+    char keypath[256];
+    const char *paths[1];
+    krb5_boolean result = FALSE;
+    krb5_principal princ = NULL;
+    krb5_times times;
+    krb5_error_code ret;
+    const char *msg;
+    int failed;
+
+    printf("Testing %s weak key rejection by default... ", name);
+    fflush(stdout);
+
+    if (write_temp_key(pubkey_pem, keypath, sizeof(keypath)) < 0) {
+        printf("FAILED (could not write temp key)\n");
+        return 1;
+    }
+    paths[0] = keypath;
+    ret = validate_jwt_token(context,
+                             token, strlen(token),
+                             paths, 1,
+                             NULL, 0,
+                             &result, &princ, &times,
+                             "TEST.REALM");
+    unlink(keypath);
+    krb5_free_principal(context, princ);
+
+    if (ret == 0) {
+        printf("FAILED: weak key was accepted!\n");
+        return 1;
+    }
+    msg = krb5_get_error_message(context, ret);
+    failed = !strstr(msg, "not allowed") && !strstr(msg, "smaller than");
+    printf(failed ? "FAILED: %s\n" : "OK (%s)\n", msg);
+    krb5_free_error_message(context, msg);
+    return failed;
+}
+
+/*
  * Test with a tampered token (should fail signature verification).
  */
 static int
@@ -308,6 +356,7 @@ main(int argc, char **argv)
 {
     krb5_context context;
     krb5_error_code ret;
+    char defaults_conf[256], allow_conf[256];
     int failures = 0;
 
     ret = krb5_init_context(&context);
@@ -319,7 +368,37 @@ main(int argc, char **argv)
     printf("JWT Validator Test Suite\n");
     printf("========================\n\n");
 
-    printf("RFC 7515 Test Vectors:\n");
+    /*
+     * validate_jwt_token() uses a new hx509 context each time, which reads
+     * HX509_CONFIG.  First check that the RFC test vectors' keys are refused
+     * by default, then allow them for the remaining tests.
+     */
+    if (write_temp_key("", defaults_conf, sizeof(defaults_conf)) < 0 ||
+        write_temp_key("[libdefaults]\n"
+                       "\tallow_weak_keys = {\n"
+                       "\t\tP-256 = true\n"
+                       "\t\tEd25519 = true\n"
+                       "\t}\n"
+                       "\trsa_min_bits = 2048\n",
+                       allow_conf, sizeof(allow_conf)) < 0) {
+        fprintf(stderr, "could not write temporary hx509 config files\n");
+        return 1;
+    }
+
+    printf("Default weak key policy:\n");
+    setenv("HX509_CONFIG", defaults_conf, 1);
+    failures += test_weak_key_rejected(context, "RS256 (2048-bit RSA)",
+                                       rfc7515_rs256_token,
+                                       rfc7515_rs256_pubkey_pem);
+    failures += test_weak_key_rejected(context, "ES256 (P-256)",
+                                       rfc7515_es256_token,
+                                       rfc7515_es256_pubkey_pem);
+    failures += test_weak_key_rejected(context, "EdDSA (Ed25519)",
+                                       rfc8037_eddsa_token,
+                                       rfc8037_ed25519_pubkey_pem);
+    setenv("HX509_CONFIG", allow_conf, 1);
+
+    printf("\nRFC 7515 Test Vectors:\n");
     failures += test_signature_only(context, "RS256", rfc7515_rs256_token,
                                     rfc7515_rs256_pubkey_pem);
     failures += test_signature_only(context, "ES256", rfc7515_es256_token,
@@ -332,6 +411,9 @@ main(int argc, char **argv)
     printf("\nNegative Tests:\n");
     failures += test_tampered_token(context);
     failures += test_wrong_key(context);
+
+    unlink(defaults_conf);
+    unlink(allow_conf);
 
     printf("\n");
     if (failures == 0) {

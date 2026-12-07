@@ -115,7 +115,7 @@ mkdir -p authz_dir
 
 # Generate JWT signing keys for Bearer token tests
 echo "Generating JWT signing keys"
-openssl genpkey -algorithm RSA -out ${objdir}/jwt_sign.pem -pkeyopt rsa_keygen_bits:2048 2>/dev/null ||
+openssl genpkey -algorithm RSA -out ${objdir}/jwt_sign.pem -pkeyopt rsa_keygen_bits:3072 2>/dev/null ||
     { echo "Failed to generate JWT signing key"; exit 2; }
 openssl pkey -in ${objdir}/jwt_sign.pem -pubout -out ${objdir}/jwt_sign_pub.pem 2>/dev/null ||
     { echo "Failed to extract JWT public key"; exit 2; }

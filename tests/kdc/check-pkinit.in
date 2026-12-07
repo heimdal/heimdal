@@ -372,20 +372,22 @@ check_kdf() {
 
 # Test various DH groups (RFC 3526 MODP groups)
 # Note: The KDC logs the moduli name from its built-in/configured moduli file,
-# not the client's requested group name.  The default built-in is rfc3526-MODP-group14.
+# not the client's requested group name.  The client picks the group from
+# pkinit_dh_min_bits (default 3072), using the 4096-bit RFC 3526 group 16 for
+# interop with MIT, which lacks the 3072-bit group 15.
 for dh_group in modp_2048 modp_3072; do
     echo "Trying pk-init with --key-agreement=${dh_group}"; > messages.log
     ${kinit} --key-agreement=${dh_group} \
         -C FILE:${base}/pkinit.crt,${keyfile2} bar@${R} || \
         { ec=1 ; eval "${testfailed}"; }
-    # The KDC uses its configured moduli; default is rfc3526-MODP-group14
-    check_keyagreement "rfc3526-MODP-group14"
+    check_keyagreement "rfc3526-MODP-group16"
     ${kdestroy}
 done
 
 # Test ECDH curves (NIST curves)
-# Note: OpenSSL uses different names internally (prime256v1, secp384r1, secp521r1)
-for curve in P-256:prime256v1 P-384:secp384r1 P-521:secp521r1; do
+# Note: OpenSSL uses different names internally (secp384r1, secp521r1)
+# P-256 is disabled by default, so it is not tested.
+for curve in P-384:secp384r1 P-521:secp521r1; do
     cli_name="${curve%%:*}"
     log_name="${curve##*:}"
     echo "Trying pk-init with --key-agreement=${cli_name}"; > messages.log
@@ -417,11 +419,11 @@ check_kdf "RFC4556"
 ${kdestroy}
 
 # Test combinations of DH group and KDF
-echo "Trying pk-init with --key-agreement=P-256 --kdf=ah-sha256"; > messages.log
-${kinit} --key-agreement=P-256 --kdf=ah-sha256 \
+echo "Trying pk-init with --key-agreement=P-384 --kdf=ah-sha256"; > messages.log
+${kinit} --key-agreement=P-384 --kdf=ah-sha256 \
     -C FILE:${base}/pkinit.crt,${keyfile2} bar@${R} || \
     { ec=1 ; eval "${testfailed}"; }
-check_keyagreement "prime256v1"
+check_keyagreement "secp384r1"
 check_kdf "id_pkinit_kdf_ah_sha256"
 ${kdestroy}
 
@@ -429,20 +431,17 @@ echo "Trying pk-init with --key-agreement=modp_3072 --kdf=ah-sha384"; > messages
 ${kinit} --key-agreement=modp_3072 --kdf=ah-sha384 \
     -C FILE:${base}/pkinit.crt,${keyfile2} bar@${R} || \
     { ec=1 ; eval "${testfailed}"; }
-# The KDC uses its configured moduli; default is rfc3526-MODP-group14
-check_keyagreement "rfc3526-MODP-group14"
+check_keyagreement "rfc3526-MODP-group16"
 check_kdf "id_pkinit_kdf_ah_sha384"
 ${kdestroy}
 
-# Test X25519 if available (may fail if not supported by OpenSSL build)
-echo "Trying pk-init with --key-agreement=X25519 (may skip if unsupported)"; > messages.log
-if ${kinit} --key-agreement=X25519 \
-    -C FILE:${base}/pkinit.crt,${keyfile2} bar@${R} 2>/dev/null; then
-    check_keyagreement "x25519"
-    ${kdestroy}
-else
-    echo "X25519 not supported (skipped)"
-fi
+# X25519 is disabled by default, so it is not tested; test X448 instead.
+echo "Trying pk-init with --key-agreement=X448"; > messages.log
+${kinit} --key-agreement=X448 \
+    -C FILE:${base}/pkinit.crt,${keyfile2} bar@${R} || \
+    { ec=1 ; eval "${testfailed}"; }
+check_keyagreement "X448"
+${kdestroy}
 
 KRB5_CONFIG="${objdir}/krb5-pkinit-win.conf"
 export KRB5_CONFIG

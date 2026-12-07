@@ -1,0 +1,276 @@
+.\" Copyright (c) 2026 Kungliga Tekniska Högskolan
+.\" (Royal Institute of Technology, Stockholm, Sweden).
+.\" All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\"
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\"
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" 3. Neither the name of the Institute nor the names of its contributors
+.\"    may be used to endorse or promote products derived from this software
+.\"    without specific prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE INSTITUTE AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE INSTITUTE OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.Dd December 7, 2026
+.Dt HX509.CONF 5
+.Os HEIMDAL
+.Sh NAME
+.Nm hx509.conf
+.Nd configuration file for the Heimdal X.509 library
+.Sh SYNOPSIS
+.Pa ~/.hx509/config ,
+.Pa /etc/hx509.conf
+.Sh DESCRIPTION
+The
+.Nm
+file configures
+.Nm libhx509 ,
+Heimdal's X.509 / PKIX / CMS library.
+Its settings apply to every program that uses
+.Nm libhx509 ,
+including
+.Xr hxtool 1 ,
+the PKINIT support in
+.Nm libkrb5
+and the
+.Xr kdc 8 ,
+.Nm kx509 ,
+.Nm bx509d ,
+and
+.Nm httpkadmind .
+.Pp
+The file is optional; if no configuration file is found, built-in defaults
+are used.
+.Pp
+The file uses the same syntax as
+.Xr krb5.conf 5 :
+it consists of sections whose names are given in square brackets, each
+containing bindings of the form
+.Li name = value
+or
+.Li name = { bindings } ,
+and it may use
+.Li include
+and
+.Li includedir
+directives.
+All of the parameters described below are in the
+.Li [libdefaults]
+section.
+.Pp
+None of the parameter names below are used by
+.Xr krb5.conf 5
+for any other purpose, and the two that both libraries use
+.Pq Li openssl_cnf No and Li openssl_propq
+have the same meaning in both.
+.Sh CONFIGURATION FILE SEARCH
+If the
+.Ev HX509_CONFIG
+environment variable is set (and the program is not set-user-ID or
+set-group-ID), it names the list of configuration files to read.
+Otherwise the default list is the per-user file
+.Pa ~/.hx509/config
+followed by the system files
+.Pa hx509.conf
+in the system configuration directory chosen at build time
+(for example
+.Pa /usr/local/etc ) ,
+and
+.Pa /etc/hx509.conf .
+Files that do not exist are skipped.
+When a parameter is set in more than one file, the setting from the file
+earlier in the list takes precedence.
+.Sh PARAMETERS
+.Bl -tag -width "xxx"
+.It Li [libdefaults]
+.Bl -tag -width "xxx" -offset indent
+.It Li allow_weak_keys = {
+.Bl -tag -width "xxx" -offset indent
+.It Va KEY-TYPE Li = Va boolean
+.El
+.It Li }
+Allows public keys of the given types, which are otherwise refused as too
+weak, in signature verification.
+The key types are:
+.Bl -tag -width "Ed25519" -offset indent
+.It Li P-256
+ECDSA keys on the NIST P-256 curve (also known as
+.Li prime256v1
+and
+.Li secp256r1 ) .
+.It Li Ed25519
+EdDSA keys on Curve25519.
+.El
+.Pp
+Both are disallowed by default.
+Stronger curves (P-384, P-521, Ed448) are always allowed, and the SECP160
+curves are never allowed.
+.Pp
+This policy applies to every key whose signature is verified \(em
+certificate issuers along a certification path, including self-signed
+trust anchors, CMS signers, OCSP responders, CRL issuers, and the
+self-signatures of certificate signing requests \(em to the public key
+of the end-entity certificate of a certification path, and to the keys used
+to verify JWS and JWT signatures.
+In particular, a certification authority built on
+.Nm libhx509
+will refuse to certify keys that are refused here.
+.Nm libhx509
+also refuses to encrypt CMS EnvelopedData to recipient keys that are refused
+here, unless the caller explicitly allows weak crypto.
+.Pp
+Applications may override this setting with
+.Fn hx509_context_set_allowed_weak_keys .
+The PKINIT client and the KDC do so according to the
+.Li pkinit_allow_ecsig
+parameter in
+.Xr krb5.conf 5 ,
+for any curve mentioned there.
+.It Li rsa_min_bits = Va number
+The minimum RSA modulus size, in bits, accepted in signature verification.
+It applies to the same keys as
+.Li allow_weak_keys .
+The default is 3072.
+.Pp
+This also raises the default size of RSA keys generated by
+.Nm libhx509
+when no size is specified: generated keys are at least this large, and at
+least 3072 bits.
+.It Li allow_sha1_signatures = Va boolean
+Allows signatures made with SHA-1 (RSA, DSA, and ECDSA with SHA-1, and CMS
+signatures whose digest algorithm is SHA-1).
+These are refused by default in certification paths (except for the
+self-signatures of trust anchors) and in CMS SignedData, and are not
+negotiated with peers.
+Signatures made with MD5 are always refused.
+.Pp
+The PKINIT client and the KDC override this setting according to the
+.Li pkinit_allow_sha1_signatures
+parameter in
+.Xr krb5.conf 5 ,
+if it is set.
+.It Li anchors = Va store
+A certificate store whose certificates are used as trust anchors when an
+application validates a certification path without supplying trust anchors
+of its own.
+The store is named as in
+.Xr hxtool 1 ,
+for example
+.Li FILE: Ns Pa /etc/ssl/certs/ca.pem
+or
+.Li DIR: Ns Pa /etc/ssl/certs .
+There is no default, except on macOS, where it is
+.Li KEYCHAIN:system-anchors .
+.Pp
+Note that these anchors apply process-wide, to any path validation for
+which the application does not supply anchors.
+PKINIT always uses its own anchors
+.Pq see Li pkinit_anchors No in Xr krb5.conf 5
+and is not affected by this setting.
+.It Li ocsp_time_dif = Va time
+The allowed clock skew when checking the validity times of OCSP responses,
+such as
+.Li 300
+(seconds) or
+.Li 5m .
+The default is five minutes.
+Note the spelling of this parameter name.
+.It Li openssl_cnf = Va file
+The OpenSSL configuration file to use, if not OpenSSL's default.
+If not set, the value of the
+.Ev HX509_OPENSSL_CNF
+environment variable is used, if set.
+.It Li openssl_propq = Va string
+The OpenSSL property query string to use when fetching algorithms, for
+example
+.Li fips=yes .
+If not set, the value of the
+.Ev HX509_OPENSSL_PROPQ
+environment variable is used, if set.
+.Pp
+.Nm libkrb5
+has parameters with the same names in
+.Xr krb5.conf 5 ;
+in programs that use
+.Nm libkrb5 ,
+those settings (or the corresponding
+.Ev KRB5_OPENSSL_CNF
+and
+.Ev KRB5_OPENSSL_PROPQ
+environment variables) take precedence over the ones in
+.Nm ,
+one parameter at a time.
+.El
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "HX509_OPENSSL_PROPQ"
+.It Ev HX509_CONFIG
+A list of configuration files to read instead of the default list.
+The separator is a colon
+.Pq Dq \&:
+on UNIX, and a semicolon
+.Pq Dq \&;
+on Windows.
+Ignored by set-user-ID and set-group-ID programs.
+.It Ev HX509_OPENSSL_CNF
+The default for
+.Li openssl_cnf .
+Ignored by set-user-ID and set-group-ID programs.
+.It Ev HX509_OPENSSL_PROPQ
+The default for
+.Li openssl_propq .
+Ignored by set-user-ID and set-group-ID programs.
+.El
+.Sh FILES
+.Bl -tag -width "~/.hx509/config"
+.It Pa ~/.hx509/config
+Per-user configuration file.
+.It Pa /etc/hx509.conf
+System configuration file.
+.El
+.Pp
+The system configuration directory chosen at build time is also searched
+for a
+.Pa hx509.conf
+file, between those two.
+.Pp
+On Windows the default list is
+.Pa %{COMMON_APPDATA}/Heimdal/hx509.conf
+and
+.Pa %{WINDOWS}/hx509.ini
+instead of the files under
+.Pa /etc .
+.Sh EXAMPLES
+Allow P-256 keys, 2048-bit RSA keys, and SHA-1 signatures during a migration
+to stronger keys, and use a FIPS provider:
+.Bd -literal -offset indent
+[libdefaults]
+	allow_weak_keys = {
+		P-256 = true
+	}
+	rsa_min_bits = 2048
+	allow_sha1_signatures = true
+	openssl_propq = fips=yes
+.Ed
+.Sh SEE ALSO
+.Xr hxtool 1 ,
+.Xr krb5.conf 5 ,
+.Xr kdc 8

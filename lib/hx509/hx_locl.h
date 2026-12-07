@@ -249,6 +249,9 @@ struct hx509_context_data {
 #define HX509_CTX_VERIFY_MISSING_OK	1
     int ocsp_time_diff;
 #define HX509_DEFAULT_OCSP_TIME_DIFF	(5*60)
+    unsigned int allowed_weak_keys;  /* HX509_ALLOW_KEY_* */
+    unsigned int rsa_min_bits;
+#define HX509_DEFAULT_RSA_MIN_BITS	3072
     heim_error_t error;
     struct et_list *et_list;
     char *querystat;
@@ -339,6 +342,7 @@ struct signature_alg {
 #define REQUIRE_SIGNER	0x2
 #define SELF_SIGNED_OK	0x4
 #define WEAK_SIG_ALG	0x8
+#define SHA1_SIG_ALG	0x10	/* weak, unless SHA-1 is allowed */
 
 #define SIG_DIGEST	0x100
 #define SIG_PUBLIC_SIG	0x200

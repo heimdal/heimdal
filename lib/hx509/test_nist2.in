@@ -46,6 +46,22 @@ stat="--statistic-file=${objdir}/statfile"
 
 hxtool="${TESTS_ENVIRONMENT} ./hxtool ${stat}"
 
+# 256-bit EC keys (P-256, Ed25519), RSA keys smaller than 3072 bits, and SHA-1
+# signatures are disallowed by default.  Tests that use them run with
+# allow-weak-keys.conf; negative tests use no-weak-keys.conf (i.e., the defaults).
+cat > ${objdir}/allow-weak-keys.conf <<EOF
+[libdefaults]
+	allow_weak_keys = {
+		P-256 = true
+		Ed25519 = true
+	}
+	rsa_min_bits = 512
+	allow_sha1_signatures = true
+EOF
+: > ${objdir}/no-weak-keys.conf
+HX509_CONFIG=${objdir}/allow-weak-keys.conf
+export HX509_CONFIG
+
 # nistzip is not distributed part of the distribution
 test -f "$nistzip" || exit 77
 

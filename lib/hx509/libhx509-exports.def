@@ -170,7 +170,10 @@ EXPORTS
 	hx509_cms_verify_signed_ext
 	hx509_cms_wrap_ContentInfo
 	hx509_context_free
+	hx509_context_get_allowed_weak_keys
+	hx509_context_get_ossl_cnf_propq
 	hx509_context_init
+	hx509_context_set_allowed_weak_keys
 	hx509_context_set_missing_revoke
 	hx509_context_set_ossl_cnf_propq
 	hx509_crl_add_revoked_certs

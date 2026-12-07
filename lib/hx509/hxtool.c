@@ -1482,7 +1482,7 @@ generate_key(struct generate_key_options *opt, int argc, char **argv)
 {
     hx509_private_key signer;
     const char *type = opt->type_string ? opt->type_string : "rsa";
-    int bits = opt->key_bits_integer ? opt->key_bits_integer : 2048;
+    int bits = opt->key_bits_integer; /* 0 -> library default */
 
     memset(&signer, 0, sizeof(signer));
     get_key(argv[0], type, bits, &signer);

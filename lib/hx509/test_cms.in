@@ -41,6 +41,22 @@ stat="--statistic-file=${objdir}/statfile"
 
 hxtool="${TESTS_ENVIRONMENT} ./hxtool ${stat}"
 
+# 256-bit EC keys (P-256, Ed25519), RSA keys smaller than 3072 bits, and SHA-1
+# signatures are disallowed by default.  Tests that use them run with
+# allow-weak-keys.conf; negative tests use no-weak-keys.conf (i.e., the defaults).
+cat > ${objdir}/allow-weak-keys.conf <<EOF
+[libdefaults]
+	allow_weak_keys = {
+		P-256 = true
+		Ed25519 = true
+	}
+	rsa_min_bits = 512
+	allow_sha1_signatures = true
+EOF
+: > ${objdir}/no-weak-keys.conf
+HX509_CONFIG=${objdir}/allow-weak-keys.conf
+export HX509_CONFIG
+
 echo "create signed data (ec)"
 ${hxtool} cms-create-sd \
     --certificate=FILE:$srcdir/data/secp256r2TestClient.pem \
@@ -52,6 +68,12 @@ ${hxtool} cms-verify-sd \
     --missing-revoke \
     --anchors=FILE:$srcdir/data/secp256r1TestCA.cert.pem \
     sd.data sd.data.out > /dev/null || { echo Fail at $LINENO; exit 1; }
+
+echo "verify signed data (ec, P-256 not allowed, must fail)"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} cms-verify-sd \
+    --missing-revoke \
+    --anchors=FILE:$srcdir/data/secp256r1TestCA.cert.pem \
+    sd.data sd.data.out > /dev/null 2>&1 && { echo Fail at $LINENO; exit 1; }
 cmp "$srcdir/test_chain.in" sd.data.out || { echo Fail at $LINENO; exit 1; }
 
 # Regression for #1421: Windows CNG puts id-ecPublicKey in
@@ -271,6 +293,20 @@ ${hxtool} cms-verify-sd \
 	--content-info \
 	"$srcdir/data/test-signed-sha-1" sd.data.out > /dev/null || { echo Fail at $LINENO; exit 1; }
 cmp "$srcdir/data/static-file" sd.data.out || { echo Fail at $LINENO; exit 1; }
+
+echo "verify signed data - SHA-1 signer (not allowed, must fail)"
+${hxtool} cms-create-sd \
+	--certificate=FILE:$srcdir/data/kdc.crt,$srcdir/data/kdc.key \
+	--peer-alg=1.2.840.113549.1.1.5 \
+	"$srcdir/data/static-file" sd-sha1.data > /dev/null || { echo Fail at $LINENO; exit 1; }
+${hxtool} cms-verify-sd \
+	--missing-revoke \
+	--anchors=FILE:$srcdir/data/ca.crt \
+	sd-sha1.data sd.data.out > /dev/null || { echo Fail at $LINENO; exit 1; }
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} cms-verify-sd \
+	--missing-revoke \
+	--anchors=FILE:$srcdir/data/ca.crt \
+	sd-sha1.data sd.data.out > /dev/null 2>&1 && { echo Fail at $LINENO; exit 1; }
 
 echo "verify signed data - sha256"
 ${hxtool} cms-verify-sd \

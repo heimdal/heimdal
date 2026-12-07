@@ -39,6 +39,22 @@ objdir="@objdir@"
 
 hxtool="${TESTS_ENVIRONMENT} ./hxtool ${stat}"
 
+# 256-bit EC keys (P-256, Ed25519), RSA keys smaller than 3072 bits, and SHA-1
+# signatures are disallowed by default.  Tests that use them run with
+# allow-weak-keys.conf; negative tests use no-weak-keys.conf (i.e., the defaults).
+cat > ${objdir}/allow-weak-keys.conf <<EOF
+[libdefaults]
+	allow_weak_keys = {
+		P-256 = true
+		Ed25519 = true
+	}
+	rsa_min_bits = 512
+	allow_sha1_signatures = true
+EOF
+: > ${objdir}/no-weak-keys.conf
+HX509_CONFIG=${objdir}/allow-weak-keys.conf
+export HX509_CONFIG
+
 echo "print DIR"
 ${hxtool} print --content DIR:$srcdir/data > /dev/null 2>/dev/null || exit 1
 
@@ -91,5 +107,26 @@ echo "check that windows cert with utf16 in printable string works"
 ${hxtool} verify --missing-revoke \
 	cert:FILE:$srcdir/data/win-u16-in-printablestring.der \
 	anchor:FILE:$srcdir/data/win-u16-in-printablestring.der || exit 1
+
+echo "check that a 2048-bit RSA cert is refused by default"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify --missing-revoke \
+	cert:FILE:$srcdir/data/win-u16-in-printablestring.der \
+	anchor:FILE:$srcdir/data/win-u16-in-printablestring.der \
+	> /dev/null 2>&1 && exit 1
+
+echo "check that a 4096-bit RSA cert is accepted by default"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify --missing-revoke \
+	cert:FILE:$srcdir/data/kdc.crt \
+	anchor:FILE:$srcdir/data/ca.crt > /dev/null || exit 1
+
+echo "check that a SHA-1-signed cert is refused by default"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify --missing-revoke \
+	cert:FILE:$srcdir/data/test.crt \
+	anchor:FILE:$srcdir/data/ca.crt > /dev/null 2>&1 && exit 1
+
+echo "check that a SHA-1-signed cert is accepted when allowed"
+${hxtool} verify --missing-revoke \
+	cert:FILE:$srcdir/data/test.crt \
+	anchor:FILE:$srcdir/data/ca.crt > /dev/null || exit 1
 
 exit 0

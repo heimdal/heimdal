@@ -70,19 +70,67 @@ ec_oid2nidname(const heim_oid *oid)
     return NULL;
 }
 
-const heim_oid *
-_krb5_ec_nidname2heim_oid(const char *sn)
+/*
+ * Signature key policy (pkinit_allow_ecsig) is enforced by libhx509; see
+ * _krb5_pk_set_weak_key_policy().
+ */
+static int
+curve_enabled(krb5_context context,
+              const char *section,
+              const char *curve)
 {
-    if (strcmp(sn, "X25519") == 0)
+    int enabled =
+        krb5_config_get_bool_default(context, NULL, -1, section,
+                                     "pkinit_allow_ecdh", curve, NULL);
+    if (enabled != -1)
+        return enabled;
+
+    if (strcasecmp(curve, "Curve25519") == 0)
+        curve = "X25519";
+    else if (strcasecmp(curve, "Curve448") == 0)
+        curve = "X448";
+
+    if (strcasecmp(curve, "P-256") == 0)
+        curve = "prime256v1";
+    else if (strcasecmp(curve, "x25519") == 0)
+        curve = "X25519";
+    else if (strcasecmp(curve, "x448") == 0)
+        curve = "X448";
+
+    /* 256-bit curves are considered too weak since 2026-12-02 */
+    if (strcasecmp(curve, "X25519") == 0 ||
+        strcasecmp(curve, "P-256") == 0 ||
+        strcasecmp(curve, "prime256v1") == 0)
+        return 0;
+    return 1;
+}
+
+/* _krb5_kex_curve_enabled() lets us disable 256-bit curves by default */
+int
+_krb5_kex_curve_enabled(krb5_context context,
+                        const char *section,
+                        const char *curve)
+{
+    return curve_enabled(context, section, curve);
+}
+
+const heim_oid *
+_krb5_ec_nidname2heim_oid(krb5_context context, const char *sn)
+{
+    if (strcasecmp(sn, "X25519") == 0)
         return &asn1_oid_id_X25519;
-    if (strcmp(sn, "X448") == 0)
+    if (strcasecmp(sn, "X448") == 0)
         return &asn1_oid_id_X448;
-    if (strcmp(sn, "prime256v1") == 0 || strcmp(sn, "P-256") == 0)
-        return &asn1_oid_id_ec_group_secp256r1;
-    if (strcmp(sn, "secp384r1") == 0 || strcmp(sn, "P-384") == 0)
+    if (strcasecmp(sn, "secp384r1") == 0 || strcasecmp(sn, "P-384") == 0)
         return &asn1_oid_id_ec_group_secp384r1;
-    if (strcmp(sn, "secp521r1") == 0 || strcmp(sn, "P-521") == 0)
+    if (strcasecmp(sn, "secp521r1") == 0 || strcasecmp(sn, "P-521") == 0)
         return &asn1_oid_id_ec_group_secp521r1;
+    if (strcasecmp(sn, "prime256v1") == 0 || strcasecmp(sn, "P-256") == 0)
+        return &asn1_oid_id_ec_group_secp256r1;
+    if (strcasecmp(sn, "Curve25519") == 0)
+        return &asn1_oid_id_X25519;
+    if (strcasecmp(sn, "Curve448") == 0)
+        return &asn1_oid_id_X448;
     return NULL;
 }
 
@@ -108,7 +156,9 @@ _krb5_pkinit_pick_curve(krb5_context context, krb5_pk_init_ctx ctx)
     /*
      * If the server indicated supported DH groups and/or curves, pick the
      * first one of those that is a curve that we also allow per local
-     * configuration.
+     * configuration.  If none of the groups/curves offered by the KDC are
+     * acceptable we'll still pick _a_ curve, though the KDC will most likely
+     * reject it -- this allows this function to never return NULL.
      */
     for (i = 0; p && i < p->len; i++) {
         oid = &p->val[i].algorithm;
@@ -127,34 +177,37 @@ _krb5_pkinit_pick_curve(krb5_context context, krb5_pk_init_ctx ctx)
                 continue;
             }
             curve = ec_oid2nidname(&ecp.u.namedCurve);
-            if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                             "pkinit_allow_ecdh", curve, NULL))
-                return _krb5_ec_nidname2heim_oid(curve);
+            if (curve && _krb5_kex_curve_enabled(context, "libdefaults",
+                                                 curve)) {
+                oid = _krb5_ec_nidname2heim_oid(context, curve);
+                free_ECParameters(&ecp);
+                return oid;
+            }
+            free_ECParameters(&ecp);
         } else if ((curve = ec_oid2nidname(oid)) &&
-            krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                         "pkinit_allow_ecdh", curve, NULL))
-            /* Normalize to constant OID */
-            return _krb5_ec_nidname2heim_oid(curve);
+            _krb5_kex_curve_enabled(context, "libdefaults", curve))
+            return _krb5_ec_nidname2heim_oid(context, curve);
     }
 
-    if (dh_min_bits && (oid = _krb5_ec_nidname2heim_oid(dh_min_bits)))
+    if (dh_min_bits &&
+        _krb5_kex_curve_enabled(context, "libdefaults", dh_min_bits) &&
+        (oid = _krb5_ec_nidname2heim_oid(context, dh_min_bits)))
         return oid; /* MIT Kerberos config compat */
-    if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                     "pkinit_allow_ecdh", "X25519", NULL))
-        return &asn1_oid_id_X25519;
-    if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                     "pkinit_allow_ecdh", "X448", NULL))
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "X448"))
         return &asn1_oid_id_X448;
-    if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                     "pkinit_allow_ecdh", "prime256v1", NULL))
-        return &asn1_oid_id_ec_group_secp256r1;
-    if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                     "pkinit_allow_ecdh", "secp384r1", NULL))
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "secp384r1"))
         return &asn1_oid_id_ec_group_secp384r1;
-    if (krb5_config_get_bool_default(context, NULL, 1, "libdefaults",
-                                     "pkinit_allow_ecdh", "secp521r1", NULL))
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "secp521r1"))
         return &asn1_oid_id_ec_group_secp521r1;
-    return &asn1_oid_id_X25519;
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "X25519"))
+        return &asn1_oid_id_X25519;
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "P-256"))
+        return &asn1_oid_id_ec_group_secp256r1;
+    if (_krb5_kex_curve_enabled(context, "libdefaults", "prime256v1"))
+        return &asn1_oid_id_ec_group_secp256r1;
+
+    /* If all curves are disabled, then X448 is treated as enabled */
+    return &asn1_oid_id_X448;
 }
 
 krb5_error_code
@@ -174,7 +227,7 @@ _krb5_pkinit_make_ecdh_key(krb5_context context,
     *pkeyp = NULL;
     curve = (curve) ? curve : "prime256v1";
 
-    if (strcmp(curve, "X25519") == 0 || strcmp(curve, "X448") == 0) {
+    if (strcasecmp(curve, "X25519") == 0 || strcasecmp(curve, "X448") == 0) {
         if ((kctx = EVP_PKEY_CTX_new_from_name(libctx, curve, propq)) == NULL ||
             EVP_PKEY_keygen_init(kctx) <= 0 ||
             EVP_PKEY_keygen(kctx, &pkey) <= 0) {

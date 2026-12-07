@@ -113,7 +113,7 @@ krb5_kdc_get_config(krb5_context context, krb5_kdc_configuration **config)
     c->pkinit_max_life_bound = 0;
     c->synthetic_clients_max_life = 300;
     c->synthetic_clients_max_renew = 300;
-    c->pkinit_dh_min_bits = 2048;
+    c->pkinit_dh_min_bits = KRB5_PKINIT_DH_MIN_BITS_DEFAULT;
     c->db = NULL;
     c->num_db = 0;
     c->logf = NULL;
@@ -310,7 +310,7 @@ krb5_kdc_get_config(krb5_context context, krb5_kdc_configuration **config)
 				     NULL);
     c->pkinit_dh_min_bits =
 	krb5_config_get_int_default(context, NULL,
-				    0,
+				    c->pkinit_dh_min_bits,
 				    "kdc", "pkinit_dh_min_bits", NULL);
 
     c->pkinit_max_life_from_cert_extension =

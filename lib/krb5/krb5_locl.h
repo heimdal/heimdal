@@ -159,6 +159,9 @@ struct gss_OID_desc_struct;
 
 #include "crypto.h"
 
+/* Default for [libdefaults] and [kdc] pkinit_dh_min_bits */
+#define KRB5_PKINIT_DH_MIN_BITS_DEFAULT 3072
+
 typedef krb5_error_code (KRB5_LIB_CALL *krb5_gssic_step)(
     krb5_context,
     krb5_gss_init_ctx,

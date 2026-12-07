@@ -332,6 +332,50 @@ init_openssl(krb5_context context, krb5_context_ossl *osslp)
     return init_openssl_with_propq(context, cnf, propq, osslp);
 }
 
+#ifdef PKINIT
+/*
+ * Apply [libdefaults] openssl_cnf / openssl_propq (or KRB5_OPENSSL_CNF /
+ * KRB5_OPENSSL_PROPQ) to the hx509 context as well, so that PKINIT uses the
+ * same OpenSSL configuration as the rest of libkrb5.  Settings not made in
+ * krb5.conf or the environment keep hx509's own (from hx509.conf(5)).
+ */
+static krb5_error_code
+sync_hx509_ossl(krb5_context context)
+{
+    const char *cnf, *propq, *hcnf, *hpropq;
+    char *cnf_copy = NULL, *propq_copy = NULL;
+    krb5_error_code ret;
+
+    if (context->hx509ctx == NULL)
+        return 0;
+
+    cnf = krb5_config_get_string_default(context, NULL,
+                                         secure_getenv("KRB5_OPENSSL_CNF"),
+                                         "libdefaults", "openssl_cnf", NULL);
+    propq = krb5_config_get_string_default(context, NULL,
+                                           secure_getenv("KRB5_OPENSSL_PROPQ"),
+                                           "libdefaults", "openssl_propq",
+                                           NULL);
+    if (cnf == NULL && propq == NULL)
+        return 0;
+
+    /* Copy hx509's current settings, as setting them releases them */
+    hx509_context_get_ossl_cnf_propq(context->hx509ctx, &hcnf, &hpropq);
+    if ((cnf == NULL && hcnf && (cnf_copy = strdup(hcnf)) == NULL) ||
+        (propq == NULL && hpropq && (propq_copy = strdup(hpropq)) == NULL)) {
+        free(cnf_copy);
+        return krb5_enomem(context);
+    }
+
+    ret = hx509_context_set_ossl_cnf_propq(context->hx509ctx,
+                                           cnf ? cnf : cnf_copy,
+                                           propq ? propq : propq_copy);
+    free(cnf_copy);
+    free(propq_copy);
+    return ret;
+}
+#endif
+
 /*
  * read variables from the configuration file and set in `context'
  */
@@ -355,6 +399,12 @@ init_context_from_config_file(krb5_context context)
     ret = init_openssl(context, &context->ossl);
     if (ret)
         return ret;
+#ifdef PKINIT
+    /* When re-reading the config (the hx509 context isn't set up yet at init) */
+    ret = sync_hx509_ossl(context);
+    if (ret)
+        return ret;
+#endif
 
     ret = krb5_config_get_bool_default(context, NULL, FALSE,
 				       "libdefaults",
@@ -754,6 +804,8 @@ krb5_init_context(krb5_context *context)
 
 #ifdef PKINIT
     ret = hx509_context_init(&p->hx509ctx);
+    if (ret == 0)
+        ret = sync_hx509_ossl(p);
     if (ret)
 	goto out;
 #endif

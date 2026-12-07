@@ -260,9 +260,15 @@ the value of default_etypes.)
 A list of default encryption types to use when requesting a DES credential.
 .It Li openssl_cnf = Va FILE
 Path to OpenSSL configuration to use if not the default.
+This also applies to the PKINIT support (libhx509), overriding
+the same setting in
+.Xr hx509.conf 5 .
 .It Li openssl_propq = Va PROPQ
 Property query string for OpenSSL.
 Use this to enable FIPS mode, for example.
+This also applies to the PKINIT support (libhx509), overriding
+the same setting in
+.Xr hx509.conf 5 .
 .It Li fips = Va BOOL
 If true this causes the OpenSSL FIPS provider to be loaded.
 .It Li default_keytab_name = Va keytab
@@ -454,7 +460,7 @@ This can be set to curve names like
 or
 .Dq P-256
 for NIST P-256,
-.Dq prime384v1
+.Dq secp384r1
 or
 .Dq P-384
 for NIST P-384,
@@ -466,31 +472,73 @@ for NIST P-521,
 and
 .Dq X448.
 It can also be set to a modular DH group size in bits, such as
-.Va 2048 .
-By default the client will prefer
-.Dq X25519 .
+.Va 4096 .
+The default is
+.Va 3072 ;
+when using modular DH the client then uses the 4096-bit RFC 3526 group
+(for interoperability with KDCs that do not support the 3072-bit group),
+and it ignores smaller groups offered by the KDC.
+For ECDH, by default the client will prefer
+.Dq X448 .
 .It Li pkinit_allow_ecdh = {
 .Bl -tag -width "xxx" -offset indent
 .It Va CURVE Li = Va BOOL
 Enables/disables ECDH curves.
 Curve names include
 .Dq prime256v1
-and
-.Dq P-256
 for NIST P-256,
-.Dq prime384v1
+.Dq secp384r1
 and
 .Dq P-384
 for NIST P-384,
 .Dq secp521r1
-and
-.Dq P-521
 for NIST P-521,
 .Dq X25519 ,
 and
 .Dq X448 .
+Note that prime256v1 and X25519 are disabled by default.
 .El
 .It Li }
+.It Li pkinit_allow_ecsig = {
+.Bl -tag -width "xxx" -offset indent
+.It Va CURVE Li = Va BOOL
+Enables/disables public keys on weak curves when verifying signatures
+during PKINIT.
+This applies to every key whose signature is verified, and to the
+end-entity certificate's key: KDC and client certificates, intermediate
+CA certificates, self-signed trust anchors, and OCSP and CRL signers.
+Curve names are
+.Dq P-256
+(or
+.Dq prime256v1 )
+for NIST P-256 (ECDSA), and
+.Dq Ed25519 .
+Both are disabled by default.
+Stronger curves (P-384, P-521, Ed448) are always allowed.
+The default can also be changed for all users of libhx509 via
+.Li allow_weak_keys = { P-256 = true }
+(etc.) in the
+.Li [libdefaults]
+section of
+.Xr hx509.conf 5 .
+Likewise, RSA keys smaller than 3072 bits are refused in signature
+verification unless
+.Li rsa_min_bits
+is set lower in that section of
+.Xr hx509.conf 5 .
+.El
+.It Li }
+.It Li pkinit_allow_sha1_signatures = Va BOOL
+Allows SHA-1-based signatures in PKINIT: in certificates (other than the
+self-signatures of trust anchors) and in the CMS signatures of PKINIT
+messages.
+Disabled by default, unless enabled with
+.Li allow_sha1_signatures
+in
+.Xr hx509.conf 5 .
+Windows clients that sign their PKINIT requests with SHA-1, and the
+.Li pkinit_win2k
+protocol, require this to be enabled.
 .It Li pkinit_kdfs = Va KDF-names
 Set to one or more RFC 8636 KDFs that are accepted.
 By default all RFC 8636 KDFs are accepted.
@@ -504,7 +552,7 @@ and currently only
 .Va rsa
 is supported.
 .It Li kx509_gen_rsa_key_size = Va number-of-bits
-RSA key size for kx509.  Defaults to 2048.
+RSA key size for kx509.  Defaults to 3072.
 .It Li kx509_store = path
 A file path into which to write a certificate obtained with
 kx509, and its private key, when attempting kx509 optimistically
@@ -1061,28 +1109,26 @@ Defaults to
 .It Li pkinit_dh_min_bits = Va NUMBER
 Minimum acceptable modular Diffie-Hellman public key size in
 bits.
+Defaults to
+.Va 3072 .
+The KDC accepts only known groups: the built-in RFC 3526 groups of 2048,
+3072, and 4096 bits and the RFC 2412 group of 1024 bits, plus any groups in the
+.Li moduli
+file, subject to this minimum.
 .It Li pkinit_allow_ecdh = {
 .Bl -tag -width "xxx" -offset indent
 .It Va CURVE Li = Va BOOL
-Indicates whether the given curve will be allowed.
-Curve names include
-.Dq prime256v1
-and
-.Dq P-256
-for NIST P-256,
-.Dq prime384v1
-and
-.Dq P-384
-for NIST P-384,
-.Dq secp521r1
-and
-.Dq P-521
-for NIST P-521,
-.Dq X25519 ,
-and
-.Dq X448 .
+See the same in [libdefaults].
 .El
 .It Li }
+.It Li pkinit_allow_ecsig = {
+.Bl -tag -width "xxx" -offset indent
+.It Va CURVE Li = Va BOOL
+See the same in [libdefaults].
+.El
+.It Li }
+.It Li pkinit_allow_sha1_signatures = Va BOOL
+See the same in [libdefaults].
 .It Li pkinit_enable_kdf_ah_sha1 = Va BOOL
 .It Li pkinit_enable_kdf_ah_sha256 = Va BOOL
 .It Li pkinit_enable_kdf_ah_sha384 = Va BOOL
@@ -1446,14 +1492,23 @@ Defaults to
 Specifies what key type to use for PKINIT client certificates for impersonating
 users for the
 .Li /get-tgt
-end-point.
+end-point: one of
+.Dq rsa
+(the default),
+.Dq ec ,
+.Dq ed448 ,
+or
+.Dq ed25519 .
+Note that the KDC refuses Ed25519 keys by default (see
+.Li pkinit_allow_ecsig ) .
 .It Li impersonation_key_bits = Va NUMBER
 Specifies the key size when the
 .Li impersonation_key_type
 parameter is set to
-.Dq rsa .
-.Va /get-tgt
-end-point.
+.Dq rsa
+(default 3072), or the curve size when it is set to
+.Dq ec
+(384, the default, or 521; 256 is refused by the KDC by default).
 .It Li allow_addresses = Va BOOL
 If set to
 .Va true
@@ -1659,6 +1714,7 @@ ones.
 .Sh SEE ALSO
 .Xr kinit 1 ,
 .Xr krb5_openlog 3 ,
+.Xr hx509.conf 5 ,
 .Xr strftime 3 ,
 .Xr getservbyname 3 ,
 .Xr verify_krb5_conf 8

@@ -676,13 +676,14 @@ ecdsa_generate_private_key(hx509_context context,
 
     /*
      * Map key size to curve NID.
-     * Default to P-256 if no size specified.
+     * Default to P-384 if no size specified (P-256 is disallowed by default
+     * in signature verification; see _hx509_spki_is_weak()).
      */
     switch (ctx->num_bits) {
-    case 0:
     case 256:
         nid = NID_X9_62_prime256v1;  /* P-256 / secp256r1 */
         break;
+    case 0:
     case 384:
         nid = NID_secp384r1;         /* P-384 */
         break;
@@ -775,7 +776,7 @@ const AlgorithmIdentifier _hx509_signature_ecdsa_with_sha1_data = {
 };
 
 hx509_private_key_ops ecdsa_private_key_ops = {
-    "EC PRIVATE KEY",
+    "PRIVATE KEY",          /* Exported as PKCS#8 (see ecdsa_private_key_export()) */
     ASN1_OID_ID_ECPUBLICKEY,
     ecdsa_available,
     ecdsa_private_key2SPKI,
@@ -870,7 +871,7 @@ const struct signature_alg ecdsa_with_sha1_alg = {
     ASN1_OID_ID_ECPUBLICKEY,
     &_hx509_signature_sha1_data,
     PROVIDE_CONF|REQUIRE_SIGNER|RA_RSA_USES_DIGEST_INFO|
-        SIG_PUBLIC_SIG|SELF_SIGNED_OK,
+        SIG_PUBLIC_SIG|SELF_SIGNED_OK|WEAK_SIG_ALG|SHA1_SIG_ALG,
     0,
     NULL,
     ecdsa_verify_signature,

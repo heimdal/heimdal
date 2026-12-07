@@ -142,7 +142,7 @@ CLEANFILES = $(BUILT_SOURCES) sel-gram.c sel-lex.c \
 	request.out \
 	out.pem out2.pem \
 	sd sd.pem \
-	sd.data sd.data.out \
+	sd.data sd.data.out sd-sha1.data \
 	ev.data ev.data.out \
 	cert-null.pem cert-sub-ca2.pem \
 	cert-ee.pem cert-ca.pem \
@@ -151,7 +151,8 @@ CLEANFILES = $(BUILT_SOURCES) sel-gram.c sel-lex.c \
 	wca.pem wuser.pem wdc.pem wcrl.crl \
 	random-data statfile crl.crl \
 	test p11dbg.log pkcs11.cfg \
-	test-rc-file.rc
+	test-rc-file.rc \
+	allow-weak-keys.conf no-weak-keys.conf
 
 clean-local:
 	@echo "cleaning PKITS" ; rm -rf PKITS_data
@@ -282,7 +283,10 @@ test_query: test_query.in Makefile
 	$(heim_verbose)chmod +x test_query.tmp
 	mv test_query.tmp test_query
 
+man_MANS = hxtool.1 hx509.conf.5
+
 EXTRA_DIST = \
+	$(man_MANS) \
 	abi \
 	NTMakefile \
 	hxtool-version.rc \

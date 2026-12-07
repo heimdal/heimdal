@@ -590,6 +590,14 @@ hx509_cms_envelope_1(hx509_context context,
 	    goto out;
     }
 
+    /* Don't encrypt to recipient keys we would not accept signatures from */
+    if ((flags & HX509_CMS_EV_ALLOW_WEAK) == 0) {
+	ret = _hx509_spki_is_weak(context,
+				  &_hx509_get_cert(cert)->tbsCertificate.subjectPublicKeyInfo);
+	if (ret)
+	    goto out;
+    }
+
     ret = hx509_crypto_init(context, NULL, encryption_type, &crypto);
     if (ret)
 	goto out;
@@ -768,6 +776,22 @@ find_attribute(const CMSAttributes *attr, const heim_oid *oid)
 	if (der_heim_oid_cmp(&attr->val[i].type, oid) == 0)
 	    return &attr->val[i];
     return NULL;
+}
+
+/*
+ * Refuse SignerInfos that use weak digest or signature algorithms (MD5, and
+ * SHA-1 unless allow_sha1_signatures is set in hx509.conf).  Unknown
+ * algorithms are left for _hx509_verify_signature() to reject.
+ */
+static int
+weak_signer_info_alg(hx509_context context, const AlgorithmIdentifier *alg)
+{
+    int ret = _hx509_signature_is_weak(context, alg);
+
+    if (ret == HX509_CRYPTO_ALGORITHM_BEST_BEFORE)
+	return ret;
+    hx509_clear_error_string(context);
+    return 0;
 }
 
 /**
@@ -1081,6 +1105,11 @@ hx509_cms_verify_signed_ext(hx509_context context,
 	if (match_oid == &decode_oid)
 	    der_free_oid(&decode_oid);
 
+	if (ret == 0)
+	    ret = weak_signer_info_alg(context, &signer_info->digestAlgorithm);
+	if (ret == 0)
+	    ret = weak_signer_info_alg(context,
+                                       &signer_info->signatureAlgorithm);
 	if (ret == 0) {
 	    ret = _hx509_verify_signature(context,
                                          cert,

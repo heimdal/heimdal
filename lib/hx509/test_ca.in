@@ -41,6 +41,22 @@ stat="--statistic-file=${objdir}/statfile"
 
 hxtool="${TESTS_ENVIRONMENT} ./hxtool ${stat}"
 
+# 256-bit EC keys (P-256, Ed25519), RSA keys smaller than 3072 bits, and SHA-1
+# signatures are disallowed by default.  Tests that use them run with
+# allow-weak-keys.conf; negative tests use no-weak-keys.conf (i.e., the defaults).
+cat > ${objdir}/allow-weak-keys.conf <<EOF
+[libdefaults]
+	allow_weak_keys = {
+		P-256 = true
+		Ed25519 = true
+	}
+	rsa_min_bits = 512
+	allow_sha1_signatures = true
+EOF
+: > ${objdir}/no-weak-keys.conf
+HX509_CONFIG=${objdir}/allow-weak-keys.conf
+export HX509_CONFIG
+
 echo "create certificate request"
 ${hxtool} request-create \
 	 --subject="CN=Love,DC=it,DC=su,DC=se" \
@@ -516,6 +532,11 @@ ${hxtool} verify --missing-revoke \
 	cert:FILE:cert-ed25519-ee.pem \
 	anchor:FILE:cert-ed25519-ca.pem > /dev/null || exit 1
 
+echo "verify Ed25519 certificate (Ed25519 not allowed, must fail)"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify --missing-revoke \
+	cert:FILE:cert-ed25519-ee.pem \
+	anchor:FILE:cert-ed25519-ca.pem > /dev/null 2>&1 && exit 1
+
 echo "sign CMS signature (Ed25519)"
 ${hxtool} cms-create-sd \
 	--certificate=FILE:cert-ed25519-ee.pem \
@@ -653,5 +674,150 @@ echo "verify OpenSSL Ed448 EE cert with hxtool"
 ${hxtool} verify --missing-revoke \
 	cert:FILE:ossl-ed448-ee.pem \
 	anchor:FILE:ossl-ed448-ca.pem > /dev/null || exit 1
+
+for curve in P-256 P-384 P-521; do
+    echo "+++++++++++ test OpenSSL-generated ${curve} certs"
+
+    echo "generate ${curve} CA key and self-signed cert with openssl"
+    openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:${curve} \
+	-nodes -keyout ossl-${curve}-ca.key -out ossl-${curve}-ca.pem \
+	-days 365 -subj "/CN=OpenSSL ${curve} CA" \
+	-addext "basicConstraints=critical,CA:TRUE" \
+	-addext "keyUsage=critical,keyCertSign,cRLSign" || exit 1
+
+    echo "generate ${curve} EE key and CSR with openssl"
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:${curve} \
+	-nodes -keyout ossl-${curve}-ee.key -out ossl-${curve}-ee.csr \
+	-subj "/CN=OpenSSL ${curve} EE" || exit 1
+
+    echo "sign ${curve} EE cert with openssl CA"
+    openssl x509 -req -in ossl-${curve}-ee.csr -CA ossl-${curve}-ca.pem \
+	-CAkey ossl-${curve}-ca.key -CAcreateserial \
+	-out ossl-${curve}-ee.pem -days 365 || exit 1
+
+    echo "verify OpenSSL ${curve} EE cert with hxtool (weak keys allowed)"
+    ${hxtool} verify --missing-revoke \
+	cert:FILE:ossl-${curve}-ee.pem \
+	anchor:FILE:ossl-${curve}-ca.pem > /dev/null || exit 1
+
+    echo "verify OpenSSL ${curve} EE cert with hxtool (weak keys not allowed)"
+    if [ "$curve" = P-256 ]; then
+	HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify \
+	    --missing-revoke \
+	    cert:FILE:ossl-${curve}-ee.pem \
+	    anchor:FILE:ossl-${curve}-ca.pem > /dev/null 2>&1 && exit 1
+    else
+	HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify \
+	    --missing-revoke \
+	    cert:FILE:ossl-${curve}-ee.pem \
+	    anchor:FILE:ossl-${curve}-ca.pem > /dev/null || exit 1
+    fi
+done
+
+for bits in 2048 3072; do
+    echo "+++++++++++ test OpenSSL-generated ${bits}-bit RSA certs"
+    openssl req -new -x509 -newkey rsa:${bits} -nodes \
+	-keyout ossl-rsa${bits}-ca.key -out ossl-rsa${bits}-ca.pem \
+	-days 365 -subj "/CN=OpenSSL RSA ${bits} CA" \
+	-addext "basicConstraints=critical,CA:TRUE" \
+	-addext "keyUsage=critical,keyCertSign,cRLSign" || exit 1
+    openssl req -new -newkey rsa:${bits} -nodes \
+	-keyout ossl-rsa${bits}-ee.key -out ossl-rsa${bits}-ee.csr \
+	-subj "/CN=OpenSSL RSA ${bits} EE" || exit 1
+    openssl x509 -req -in ossl-rsa${bits}-ee.csr -CA ossl-rsa${bits}-ca.pem \
+	-CAkey ossl-rsa${bits}-ca.key -CAcreateserial \
+	-out ossl-rsa${bits}-ee.pem -days 365 || exit 1
+
+    echo "verify OpenSSL ${bits}-bit RSA EE cert with hxtool (defaults)"
+    if [ "$bits" -lt 3072 ]; then
+	HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify \
+	    --missing-revoke \
+	    cert:FILE:ossl-rsa${bits}-ee.pem \
+	    anchor:FILE:ossl-rsa${bits}-ca.pem > /dev/null 2>&1 && exit 1
+    else
+	HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify \
+	    --missing-revoke \
+	    cert:FILE:ossl-rsa${bits}-ee.pem \
+	    anchor:FILE:ossl-rsa${bits}-ca.pem > /dev/null || exit 1
+    fi
+done
+
+echo "issue certificate from a 2048-bit RSA CSR (defaults, must fail)"
+openssl req -new -newkey rsa:2048 -nodes -keyout weak-csr.key \
+	-subj "/CN=weak" -outform DER -out weak-csr.der || exit 1
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} issue-certificate \
+	  --ca-certificate=FILE:$srcdir/data/ca.crt,$srcdir/data/ca.key \
+	  --subject="cn=foo" \
+	  --req="PKCS10:weak-csr.der" \
+	  --certificate="FILE:cert-weak-csr.pem" > /dev/null 2>&1 && exit 1
+
+echo "generate RSA key with the default size and check it is 3072 bits"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} generate-key \
+	--type=rsa "FILE:rsa-default.pem" || exit 1
+openssl pkey -in rsa-default.pem -noout -text | grep -q "(3072 bit" || exit 1
+
+echo "generate EC key with the default size and check it is P-384"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} generate-key \
+	--type=ec "FILE:ec-default.pem" || exit 1
+openssl pkey -in ec-default.pem -noout -text | grep -q "NIST CURVE: P-384" || exit 1
+
+echo "+++++++++++ test JWT verification key policy"
+# Weak verification keys (RSA < rsa_min_bits, P-256, Ed25519) are refused by
+# default (see hx509.conf(5)), with both JWK and PEM verification keys.
+for spec in rsa:2048:RS256:weak ec:256:ES256:weak ed25519:0:EdDSA:weak \
+            rsa:3072:RS256:ok ec:384:ES384:ok ed448:0:EdDSA:ok; do
+    ktype=${spec%%:*}; rest=${spec#*:}
+    kbits=${rest%%:*}; rest=${rest#*:}
+    jalg=${rest%%:*}; expect=${rest#*:}
+    name="${ktype}-${kbits}"
+
+    echo "JWT with ${name} key (${jalg}): expect ${expect} by default"
+    if [ "$kbits" = 0 ]; then
+        ${hxtool} generate-key --type=${ktype} "FILE:${objdir}/jwt-${name}.pem"
+    else
+        ${hxtool} generate-key --type=${ktype} --key-bits=${kbits} \
+            "FILE:${objdir}/jwt-${name}.pem"
+    fi || { echo "Failed to generate ${name} key"; exit 1; }
+    ${hxtool} pem-to-jwk "${objdir}/jwt-${name}.pem" \
+        > "${objdir}/jwt-${name}.jwk" ||
+        { echo "Failed to convert ${name} key to JWK"; exit 1; }
+    openssl pkey -in "${objdir}/jwt-${name}.pem" -pubout \
+        -out "${objdir}/jwt-${name}.pub" ||
+        { echo "Failed to extract ${name} public key"; exit 1; }
+    ${hxtool} jwt-sign -k "FILE:${objdir}/jwt-${name}.pem" -a ${jalg} \
+        -i test-issuer -s test-user@example.com -A host@localhost -l 3600 \
+        -o "${objdir}/jwt-${name}.jwt" ||
+        { echo "Failed to sign JWT with ${name} key"; exit 1; }
+    tok=$(cat "${objdir}/jwt-${name}.jwt")
+
+    for how in "-J ${objdir}/jwt-${name}.jwk" "-k ${objdir}/jwt-${name}.pub"; do
+        if HX509_CONFIG="${objdir}/no-weak-keys.conf" \
+           ${hxtool} jwt-verify $how -t "$tok" > /dev/null 2>&1; then
+            [ "$expect" = ok ] ||
+                { echo "JWT with ${name} key verified ($how)"; exit 1; }
+        else
+            [ "$expect" = weak ] ||
+                { echo "JWT with ${name} key failed to verify ($how)"; exit 1; }
+        fi
+        if [ "$expect" = weak ]; then
+            HX509_CONFIG="${objdir}/allow-weak-keys.conf" \
+                ${hxtool} jwt-verify $how -t "$tok" > /dev/null ||
+                { echo "JWT with ${name} key failed to verify when allowed ($how)"; exit 1; }
+        fi
+    done
+done
+
+echo "+++++++++++ test P-256 EE cert under a P-384 CA"
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+    -nodes -keyout ossl-mixed-ee.key -out ossl-mixed-ee.csr \
+    -subj "/CN=OpenSSL P-256 EE under P-384 CA" || exit 1
+openssl x509 -req -in ossl-mixed-ee.csr -CA ossl-P-384-ca.pem \
+    -CAkey ossl-P-384-ca.key -CAcreateserial \
+    -out ossl-mixed-ee.pem -days 365 || exit 1
+
+echo "verify P-256 EE cert under P-384 CA (weak keys not allowed, must fail)"
+HX509_CONFIG=${objdir}/no-weak-keys.conf ${hxtool} verify --missing-revoke \
+    cert:FILE:ossl-mixed-ee.pem \
+    anchor:FILE:ossl-P-384-ca.pem > /dev/null 2>&1 && exit 1
 
 exit 0

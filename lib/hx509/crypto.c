@@ -379,7 +379,7 @@ rsa_private_key_import(hx509_context context,
 				   "Failed to parse RSA key");
 	    return HX509_PARSING_KEY_FAILED;
 	}
-	private_key->signature_alg = ASN1_OID_ID_PKCS1_SHA1WITHRSAENCRYPTION;
+	private_key->signature_alg = ASN1_OID_ID_PKCS1_SHA256WITHRSAENCRYPTION;
 	break;
 
     }
@@ -460,7 +460,11 @@ rsa_generate_private_key(hx509_context context,
 			 struct hx509_generate_private_context *ctx,
 			 hx509_private_key private_key)
 {
-    unsigned long bits = ctx->num_bits ? ctx->num_bits : 2048;
+    unsigned long bits = ctx->num_bits;
+
+    if (bits == 0)
+        bits = context->rsa_min_bits > HX509_DEFAULT_RSA_MIN_BITS ?
+            context->rsa_min_bits : HX509_DEFAULT_RSA_MIN_BITS;
 
     private_key->private_key.pkey = generate_rsa_pkey(bits, 0);
     if (private_key->private_key.pkey == NULL) {
@@ -471,9 +475,7 @@ rsa_generate_private_key(hx509_context context,
 
     // XXX Parameterize the digest!!  Well, the caller can change this anyways
     //     since the pkey doesn't know what digest we wanted anyways.
-    //
-    //     At the very least don't default to SHA-1?
-    private_key->signature_alg = ASN1_OID_ID_PKCS1_SHA1WITHRSAENCRYPTION;
+    private_key->signature_alg = ASN1_OID_ID_PKCS1_SHA256WITHRSAENCRYPTION;
     return 0;
 }
 
@@ -778,7 +780,7 @@ static const struct signature_alg rsa_with_sha1_alg = {
     &_hx509_signature_rsa_with_sha1_data,
     ASN1_OID_ID_PKCS1_RSAENCRYPTION,
     &_hx509_signature_sha1_data,
-    PROVIDE_CONF|REQUIRE_SIGNER|RA_RSA_USES_DIGEST_INFO|SIG_PUBLIC_SIG|SELF_SIGNED_OK,
+    PROVIDE_CONF|REQUIRE_SIGNER|RA_RSA_USES_DIGEST_INFO|SIG_PUBLIC_SIG|SELF_SIGNED_OK|WEAK_SIG_ALG|SHA1_SIG_ALG,
     0,
     EVP_sha1,
     rsa_verify_signature,
@@ -792,7 +794,7 @@ static const struct signature_alg rsa_with_sha1_alg_secsig = {
     &_hx509_signature_rsa_with_sha1_data,
     ASN1_OID_ID_PKCS1_RSAENCRYPTION,
     &_hx509_signature_sha1_data,
-    PROVIDE_CONF|REQUIRE_SIGNER|RA_RSA_USES_DIGEST_INFO|SIG_PUBLIC_SIG|SELF_SIGNED_OK,
+    PROVIDE_CONF|REQUIRE_SIGNER|RA_RSA_USES_DIGEST_INFO|SIG_PUBLIC_SIG|SELF_SIGNED_OK|WEAK_SIG_ALG|SHA1_SIG_ALG,
     0,
     EVP_sha1,
     rsa_verify_signature,
@@ -820,7 +822,7 @@ static const struct signature_alg dsa_sha1_alg = {
     NULL,
     ASN1_OID_ID_DSA,
     &_hx509_signature_sha1_data,
-    PROVIDE_CONF|REQUIRE_SIGNER|SIG_PUBLIC_SIG,
+    PROVIDE_CONF|REQUIRE_SIGNER|SIG_PUBLIC_SIG|WEAK_SIG_ALG|SHA1_SIG_ALG,
     0,
     EVP_sha1,
     dsa_verify_signature,
@@ -876,7 +878,7 @@ static const struct signature_alg sha1_alg = {
     &_hx509_signature_sha1_data,
     NULL,
     NULL,
-    SIG_DIGEST,
+    SIG_DIGEST|WEAK_SIG_ALG|SHA1_SIG_ALG,
     0,
     EVP_sha1,
     evp_md_verify_signature,
@@ -1005,8 +1007,22 @@ hx509_find_private_alg(const heim_oid *oid)
 }
 
 /*
- * Check if the algorithm `alg' have a best before date, and if it
- * des, make sure the its before the time `t'.
+ * Weak algorithms are MD5- and SHA-1-based ones, but SHA-1 can be allowed
+ * (allow_sha1_signatures in hx509.conf).
+ */
+static int
+sig_alg_weak_p(hx509_context context, const struct signature_alg *md)
+{
+    if ((md->flags & WEAK_SIG_ALG) == 0)
+        return 0;
+    if ((md->flags & SHA1_SIG_ALG) &&
+        (context->allowed_weak_keys & HX509_ALLOW_SHA1_SIGNATURES))
+        return 0;
+    return 1;
+}
+
+/*
+ * Check if the algorithm `alg' is weak (see sig_alg_weak_p()).
  */
 
 HX509_LIB_FUNCTION int HX509_LIB_CALL
@@ -1019,7 +1035,7 @@ _hx509_signature_is_weak(hx509_context context, const AlgorithmIdentifier *alg)
 	hx509_clear_error_string(context);
 	return HX509_SIG_ALG_NO_SUPPORTED;
     }
-    if (md->flags & WEAK_SIG_ALG) {
+    if (sig_alg_weak_p(context, md)) {
 	hx509_set_error_string(context, 0, HX509_CRYPTO_ALGORITHM_BEST_BEFORE,
 			       "Algorithm %s is weak", md->name);
 	return HX509_CRYPTO_ALGORITHM_BEST_BEFORE;
@@ -1047,6 +1063,116 @@ _hx509_self_signed_valid(hx509_context context,
     return 0;
 }
 
+
+static size_t
+heim_integer_bits(const heim_integer *i)
+{
+    const unsigned char *p = i->data;
+    size_t len = i->length;
+    unsigned char c;
+    size_t bits;
+
+    while (len > 0 && *p == 0) {
+        p++;
+        len--;
+    }
+    if (len == 0)
+        return 0;
+    for (bits = (len - 1) * 8, c = *p; c; c >>= 1)
+        bits++;
+    return bits;
+}
+
+/*
+ * Check whether a public key is too weak per local policy.
+ *
+ * This looks at the key (SPKI), not at the signature algorithm, because all
+ * the ECDSA signature algorithms share one key OID and their
+ * AlgorithmIdentifiers carry no curve parameters (RFC 5758).
+ *
+ * 256-bit curves (P-256, Ed25519) are disallowed unless allowed via
+ * hx509_context_set_allowed_weak_keys() or configuration.  SECP160 curves are
+ * never allowed.  RSA keys smaller than [libdefaults] rsa_min_bits (default
+ * 3072) are disallowed.
+ */
+HX509_LIB_FUNCTION int HX509_LIB_CALL
+_hx509_spki_is_weak(hx509_context context, const SubjectPublicKeyInfo *spki)
+{
+    const heim_oid *key_oid = &spki->algorithm.algorithm;
+    const char *name = NULL;
+    unsigned int allow_bit = 0; /* 0 -> never allowed */
+
+    if (der_heim_oid_cmp(key_oid, ASN1_OID_ID_ED25519) == 0) {
+        name = "Ed25519";
+        allow_bit = HX509_ALLOW_KEY_ED25519;
+    } else if (der_heim_oid_cmp(key_oid, ASN1_OID_ID_ECPUBLICKEY) == 0) {
+        ECParameters ecp;
+        int ret;
+
+        if (spki->algorithm.parameters == NULL) {
+            hx509_set_error_string(context, 0, HX509_PARSING_KEY_FAILED,
+                                   "EC public key without parameters");
+            return HX509_PARSING_KEY_FAILED;
+        }
+        ret = decode_ECParameters(spki->algorithm.parameters->data,
+                                  spki->algorithm.parameters->length,
+                                  &ecp, NULL);
+        if (ret) {
+            hx509_set_error_string(context, 0, ret,
+                                   "Could not decode EC public key parameters");
+            return ret;
+        }
+        if (ecp.element != choice_ECParameters_namedCurve) {
+            free_ECParameters(&ecp);
+            hx509_set_error_string(context, 0,
+                                   HX509_CRYPTO_KEY_FORMAT_UNSUPPORTED,
+                                   "EC public key without a named curve");
+            return HX509_CRYPTO_KEY_FORMAT_UNSUPPORTED;
+        }
+        if (der_heim_oid_cmp(&ecp.u.namedCurve,
+                             ASN1_OID_ID_EC_GROUP_SECP256R1) == 0) {
+            name = "P-256";
+            allow_bit = HX509_ALLOW_KEY_P256;
+        } else if (der_heim_oid_cmp(&ecp.u.namedCurve,
+                                    ASN1_OID_ID_EC_GROUP_SECP160R1) == 0 ||
+                   der_heim_oid_cmp(&ecp.u.namedCurve,
+                                    ASN1_OID_ID_EC_GROUP_SECP160R2) == 0) {
+            name = "SECP160";
+        }
+        free_ECParameters(&ecp);
+    } else if (der_heim_oid_cmp(key_oid,
+                                ASN1_OID_ID_PKCS1_RSAENCRYPTION) == 0) {
+        RSAPublicKey rsa;
+        size_t bits;
+        int ret;
+
+        ret = decode_RSAPublicKey(spki->subjectPublicKey.data,
+                                  spki->subjectPublicKey.length / 8,
+                                  &rsa, NULL);
+        if (ret) {
+            hx509_set_error_string(context, 0, ret,
+                                   "Could not decode RSA public key");
+            return ret;
+        }
+        bits = heim_integer_bits(&rsa.modulus);
+        free_RSAPublicKey(&rsa);
+        if (bits < context->rsa_min_bits) {
+            hx509_set_error_string(context, 0, HX509_CRYPTO_KEY_TOO_WEAK,
+                                   "RSA public key of %lu bits is smaller "
+                                   "than the minimum of %u bits",
+                                   (unsigned long)bits, context->rsa_min_bits);
+            return HX509_CRYPTO_KEY_TOO_WEAK;
+        }
+        return 0;
+    }
+
+    if (name == NULL ||
+        (allow_bit != 0 && (context->allowed_weak_keys & allow_bit)))
+        return 0;
+    hx509_set_error_string(context, 0, HX509_CRYPTO_KEY_TOO_WEAK,
+                           "%s public keys are not allowed", name);
+    return HX509_CRYPTO_KEY_TOO_WEAK;
+}
 
 HX509_LIB_FUNCTION int HX509_LIB_CALL
 _hx509_verify_signature(hx509_context context,
@@ -1100,6 +1226,14 @@ _hx509_verify_signature(hx509_context context,
 	    hx509_clear_error_string(context);
 	    return HX509_SIG_ALG_DONT_MATCH_KEY_ALG;
 	}
+    }
+    if (signer) {
+	int ret;
+
+	ret = _hx509_spki_is_weak(context,
+				  &signer->tbsCertificate.subjectPublicKeyInfo);
+	if (ret)
+	    return ret;
     }
     return (*sa->verify_signature)(context, sa, signer, alg, evp_md,
                                    data, sig);
@@ -1595,8 +1729,8 @@ hx509_private_key_assign_rsa(hx509_private_key key, void *ptr)
     if (key->private_key.pkey)
 	EVP_PKEY_free(key->private_key.pkey);
     key->private_key.pkey = ptr;
-    key->signature_alg = ASN1_OID_ID_PKCS1_SHA1WITHRSAENCRYPTION;
-    key->md = &pkcs1_rsa_sha1_alg;
+    key->signature_alg = ASN1_OID_ID_PKCS1_SHA256WITHRSAENCRYPTION;
+    key->md = &rsa_with_sha256_alg;
 }
 
 HX509_LIB_FUNCTION int HX509_LIB_CALL
@@ -2873,6 +3007,8 @@ hx509_crypto_select(const hx509_context context,
 		if ((sig_algs[j]->flags & SIG_PUBLIC_SIG) &&
 		    sig_algs[j]->create_signature == NULL)
 		    continue; /* verify-only entries cannot be selected for signing */
+		if (sig_alg_weak_p(context, sig_algs[j]))
+		    continue; /* don't let the peer pick SHA-1 or MD5 */
 		if (der_heim_oid_cmp(sig_algs[j]->sig_oid,
 				     &peer->val[i].algorithm) != 0)
 		    continue;

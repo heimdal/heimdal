@@ -880,7 +880,7 @@ hx509_request_parse_der(hx509_context context,
                                                 &rinfo->_save,
                                                 &r.signature);
     if (ret)
-        hx509_set_error_string(context, 0, ret,
+        hx509_set_error_string(context, HX509_ERROR_APPEND, ret,
                                "CSR signature verification failed");
     hx509_cert_free(signer);
 

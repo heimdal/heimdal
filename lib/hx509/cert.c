@@ -450,6 +450,31 @@ hx509_context_init(hx509_context *contextp)
                                      HX509_DEFAULT_OCSP_TIME_DIFF,
                                      "libdefaults", "ocsp_time_dif", NULL);
 
+    /*
+     * 256-bit EC keys (P-256, Ed25519) are disabled by default; they can be
+     * re-enabled for interop during migration to stronger keys.
+     */
+    if (heim_config_get_bool_default(context->hcontext, context->cf, FALSE,
+                                     "libdefaults", "allow_weak_keys",
+                                     "P-256", NULL))
+        context->allowed_weak_keys |= HX509_ALLOW_KEY_P256;
+    if (heim_config_get_bool_default(context->hcontext, context->cf, FALSE,
+                                     "libdefaults", "allow_weak_keys",
+                                     "Ed25519", NULL))
+        context->allowed_weak_keys |= HX509_ALLOW_KEY_ED25519;
+
+    /* SHA-1 signatures are not accepted by default */
+    if (heim_config_get_bool_default(context->hcontext, context->cf, FALSE,
+                                     "libdefaults", "allow_sha1_signatures",
+                                     NULL))
+        context->allowed_weak_keys |= HX509_ALLOW_SHA1_SIGNATURES;
+
+    /* Minimum RSA modulus size for signature verification */
+    context->rsa_min_bits =
+        heim_config_get_int_default(context->hcontext, context->cf,
+                                    HX509_DEFAULT_RSA_MIN_BITS,
+                                    "libdefaults", "rsa_min_bits", NULL);
+
     initialize_hx_error_table_r(&context->et_list);
     initialize_asn1_error_table_r(&context->et_list);
 
@@ -516,6 +541,63 @@ hx509_context_set_missing_revoke(hx509_context context, int flag)
 	context->flags |= HX509_CTX_VERIFY_MISSING_OK;
     else
 	context->flags &= ~HX509_CTX_VERIFY_MISSING_OK;
+}
+
+/**
+ * Selects which otherwise-disallowed weak public key types are allowed in
+ * signature verification (certificate paths, CMS, OCSP, CRLs).
+ *
+ * @param context hx509 context to change the policy for.
+ * @param flags a bitmask of HX509_ALLOW_KEY_* flags; zero disallows all
+ * weak keys (the default unless configured otherwise).
+ *
+ * @ingroup hx509_verify
+ */
+
+HX509_LIB_FUNCTION void HX509_LIB_CALL
+hx509_context_set_allowed_weak_keys(hx509_context context, unsigned int flags)
+{
+    context->allowed_weak_keys = flags;
+}
+
+/**
+ * Returns the bitmask of HX509_ALLOW_KEY_* flags indicating which weak
+ * public key types are allowed in signature verification.
+ *
+ * @param context hx509 context.
+ *
+ * @return a bitmask of HX509_ALLOW_KEY_* flags.
+ *
+ * @ingroup hx509_verify
+ */
+
+HX509_LIB_FUNCTION unsigned int HX509_LIB_CALL
+hx509_context_get_allowed_weak_keys(hx509_context context)
+{
+    return context->allowed_weak_keys;
+}
+
+/**
+ * Get the OpenSSL configuration file and property query string in use by an
+ * hx509 context.
+ *
+ * The returned strings belong to the context and are valid only until the
+ * next call to hx509_context_set_ossl_cnf_propq() or hx509_context_free().
+ *
+ * @param context hx509 context
+ * @param cnf Returns the OpenSSL configuration file (NULL for OpenSSL default)
+ * @param propq Returns the property query string (NULL for OpenSSL default)
+ *
+ * @ingroup hx509
+ */
+
+HX509_LIB_FUNCTION void HX509_LIB_CALL
+hx509_context_get_ossl_cnf_propq(hx509_context context,
+                                 const char **cnf,
+                                 const char **propq)
+{
+    *cnf = context->ossl ? context->ossl->cnf : NULL;
+    *propq = context->ossl ? context->ossl->propq : NULL;
 }
 
 /**
@@ -1087,13 +1169,13 @@ hx509_verify_ctx_f_allow_default_trustanchors(hx509_verify_ctx ctx, int boolean)
 }
 
 HX509_LIB_FUNCTION void HX509_LIB_CALL
-hx509_verify_ctx_f_allow_best_before_signature_algs(hx509_context ctx,
+hx509_verify_ctx_f_allow_best_before_signature_algs(hx509_verify_ctx ctx,
 						    int boolean)
 {
     if (boolean)
-	ctx->flags &= ~HX509_VERIFY_CTX_F_NO_BEST_BEFORE_CHECK;
-    else
 	ctx->flags |= HX509_VERIFY_CTX_F_NO_BEST_BEFORE_CHECK;
+    else
+	ctx->flags &= ~HX509_VERIFY_CTX_F_NO_BEST_BEFORE_CHECK;
 }
 
 static const Extension *
@@ -2991,6 +3073,17 @@ hx509_verify_path(hx509_context context,
 	i = k - 1;
 
 	c = _hx509_get_cert(path.val[i]);
+
+	/*
+	 * The end-entity's key signs nothing in the path, so check it here
+	 * (other keys are checked by _hx509_verify_signature() as signers).
+	 */
+	if (i == 0) {
+	    ret = _hx509_spki_is_weak(context,
+				      &c->tbsCertificate.subjectPublicKeyInfo);
+	    if (ret)
+		goto out;
+	}
 
 	/* is last in chain (trust anchor) */
 	if (i + 1 == path.len) {

@@ -480,6 +480,56 @@ key_matches_alg(EVP_PKEY *pkey, hx509_jws_alg alg)
 }
 
 /*
+ * Apply the same weak public key policy as certificate path validation and
+ * CMS (rsa_min_bits and allow_weak_keys; see _hx509_spki_is_weak()) to a JWS
+ * verification key.
+ */
+static int
+pkey_is_weak(hx509_context context, EVP_PKEY *pkey)
+{
+    SubjectPublicKeyInfo spki;
+    unsigned char *d = NULL, *p;
+    size_t size;
+    int len, ret;
+
+    /*
+     * RSA-PSS keys have their own SPKI algorithm OID, which hx509 does not
+     * otherwise know, so check their size here.
+     */
+    if (EVP_PKEY_base_id(pkey) == EVP_PKEY_RSA_PSS) {
+        int bits = EVP_PKEY_get_bits(pkey);
+
+        if (bits < 0 || (unsigned int)bits < context->rsa_min_bits) {
+            hx509_set_error_string(context, 0, HX509_CRYPTO_KEY_TOO_WEAK,
+                                   "RSA public key of %d bits is smaller "
+                                   "than the minimum of %u bits",
+                                   bits, context->rsa_min_bits);
+            return HX509_CRYPTO_KEY_TOO_WEAK;
+        }
+        return 0;
+    }
+
+    len = i2d_PUBKEY(pkey, NULL);
+    if (len <= 0 || (d = p = malloc(len)) == NULL ||
+        i2d_PUBKEY(pkey, &p) != len) {
+        free(d);
+        hx509_set_error_string(context, 0, HX509_PARSING_KEY_FAILED,
+                               "Could not encode JWS verification key");
+        return HX509_PARSING_KEY_FAILED;
+    }
+    ret = decode_SubjectPublicKeyInfo(d, len, &spki, &size);
+    free(d);
+    if (ret) {
+        hx509_set_error_string(context, 0, ret,
+                               "Could not decode JWS verification key");
+        return ret;
+    }
+    ret = _hx509_spki_is_weak(context, &spki);
+    free_SubjectPublicKeyInfo(&spki);
+    return ret;
+}
+
+/*
  * Public API
  */
 
@@ -513,6 +563,7 @@ hx509_jws_verify(hx509_context context,
     const char *dot1, *dot2;
     size_t signing_input_len;
     int verified = 0;
+    int tried = 0, weak = 0;
     int ret = HX509_CRYPTO_SIG_INVALID_FORMAT;
     size_t i;
 
@@ -620,6 +671,13 @@ hx509_jws_verify(hx509_context context,
             continue;
         }
 
+        if (pkey_is_weak(context, pkey)) {
+            weak = 1;
+            EVP_PKEY_free(pkey);
+            continue;
+        }
+
+        tried = 1;
         if (verify_signature(alg, pkey,
                              (const unsigned char *)token, signing_input_len,
                              sig_data, sig_len)) {
@@ -629,6 +687,13 @@ hx509_jws_verify(hx509_context context,
         EVP_PKEY_free(pkey);
     }
 
+    if (!verified && weak && !tried) {
+        /* Keep the reason the (last) key was rejected */
+        ret = HX509_CRYPTO_KEY_TOO_WEAK;
+        hx509_set_error_string(context, HX509_ERROR_APPEND, ret,
+                               "JWS signature verification failed");
+        goto out;
+    }
     if (!verified) {
         ret = HX509_CRYPTO_SIG_INVALID_FORMAT;
         hx509_set_error_string(context, 0, ret,
@@ -1761,6 +1826,7 @@ hx509_jws_verify_jwk(hx509_context context,
     EVP_PKEY **pkeys = NULL;
     size_t num_keys = 0;
     int verified = 0;
+    int tried = 0, weak = 0;
     int ret = HX509_CRYPTO_SIG_INVALID_FORMAT;
     size_t i;
 
@@ -1902,6 +1968,12 @@ hx509_jws_verify_jwk(hx509_context context,
         if (!key_matches_alg(pkeys[i], alg))
             continue;
 
+        if (pkey_is_weak(context, pkeys[i])) {
+            weak = 1;
+            continue;
+        }
+
+        tried = 1;
         if (verify_signature(alg, pkeys[i],
                              (const unsigned char *)token, signing_input_len,
                              sig_data, sig_len)) {
@@ -1909,6 +1981,13 @@ hx509_jws_verify_jwk(hx509_context context,
         }
     }
 
+    if (!verified && weak && !tried) {
+        /* Keep the reason the (last) key was rejected */
+        ret = HX509_CRYPTO_KEY_TOO_WEAK;
+        hx509_set_error_string(context, HX509_ERROR_APPEND, ret,
+                               "JWS signature verification failed");
+        goto out;
+    }
     if (!verified) {
         ret = HX509_CRYPTO_SIG_INVALID_FORMAT;
         hx509_set_error_string(context, 0, ret,

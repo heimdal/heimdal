@@ -165,6 +165,11 @@ typedef enum {
 #define HX509_CERTS_STORE_NO_ROOTS			0x08
 
 
+/* flags to hx509_context_set_allowed_weak_keys() */
+#define HX509_ALLOW_KEY_P256				0x01
+#define HX509_ALLOW_KEY_ED25519				0x02
+#define HX509_ALLOW_SHA1_SIGNATURES			0x04
+
 /* flags to hx509_set_error_string */
 #define HX509_ERROR_APPEND				0x01
 

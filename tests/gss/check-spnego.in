@@ -139,11 +139,11 @@ test_run ${context} \
     host@host.test.h5l.se
 
 test_section "test failure cases"
-test_run not ${context} --mech-type=sanon-x25519 --ret-mech-type=krb5 \
+test_run not ${context} --mech-type=sanon-x448 --ret-mech-type=krb5 \
     --client-ccache="${cache}" \
     --name-type=hostbased-service host@host.test.h5l.se
 
-test_run not ${context} --mech-type=krb5 --ret-mech-type=sanon-x25519 \
+test_run not ${context} --mech-type=krb5 --ret-mech-type=sanon-x448 \
     --client-ccache="${cache}" \
     --name-type=hostbased-service host@host.test.h5l.se
 

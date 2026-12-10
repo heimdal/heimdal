@@ -115,7 +115,7 @@ acquire_add_release_add(gss_name_t name, gss_cred_usage_t usage)
 {
     OM_uint32 maj_stat, min_stat;
     gss_cred_id_t cred, cred2, cred3;
-    gss_OID mech_oid = anon_flag ? GSS_SANON_X25519_MECHANISM : GSS_KRB5_MECHANISM;
+    gss_OID mech_oid = anon_flag ? GSS_SANON_X448_MECHANISM : GSS_KRB5_MECHANISM;
 
     maj_stat = gss_acquire_cred(&min_stat, name,
 				GSS_C_INDEFINITE,

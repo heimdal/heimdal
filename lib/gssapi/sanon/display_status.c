@@ -44,7 +44,7 @@ _gss_sanon_display_status(OM_uint32 *minor,
     _mg_buffer_zero(status_string);
 
     if (gss_oid_equal(mech_type, GSS_C_NO_OID) == 0 &&
-	gss_oid_equal(mech_type, GSS_SANON_X25519_MECHANISM) == 0) {
+	gss_oid_equal(mech_type, GSS_SANON_X448_MECHANISM) == 0) {
 	*minor = 0;
 	return GSS_S_BAD_MECH;
     }

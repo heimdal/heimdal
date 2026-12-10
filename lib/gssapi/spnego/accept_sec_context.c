@@ -684,7 +684,7 @@ acceptor_start
 
     /*
      * If the initiator proposed NegoEx, include anonymous mechanisms in
-     * supported_mechs since NegoEx mechanisms like sanon-x25519 may be used.
+     * supported_mechs since NegoEx mechanisms like sanon-x448 may be used.
      */
     {
 	OM_uint32 indicate_flags = 0;

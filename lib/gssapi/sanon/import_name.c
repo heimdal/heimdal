@@ -118,7 +118,7 @@ import_export_name(OM_uint32 *minor,
     if (ret == 0)
 	ret = storage_ret_der_oid(sp, &oid_buf);
     if (ret == 0) {
-	if (!gss_oid_equal(&oid_buf, GSS_SANON_X25519_MECHANISM))
+	if (!gss_oid_equal(&oid_buf, GSS_SANON_X448_MECHANISM))
 	    ret = EINVAL;
 	free(oid_buf.elements);
     }

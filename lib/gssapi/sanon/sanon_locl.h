@@ -41,14 +41,17 @@
 
 #include "mech/mech_locl.h"
 
-#define crypto_scalarmult_curve25519_BYTES 32
-#define X25519_LEN 32
+#define SANON_X448_LEN 56 /* X448 public/private key and shared secret size */
+
+/* Session key: SP800-108 HMAC-SHA384 KDF output for aes256-cts-hmac-sha384-192 */
+#define SANON_ENCTYPE KRB5_ENCTYPE_AES256_CTS_HMAC_SHA384_192
+#define SANON_KEY_LEN 32
 
 typedef struct sanon_ctx_desc {
-    /* X25519 ECDH secret key */
-    uint8_t sk[crypto_scalarmult_curve25519_BYTES];
-    /* X25519 ECDH public key */
-    uint8_t pk[crypto_scalarmult_curve25519_BYTES];
+    /* X448 ECDH secret key */
+    uint8_t sk[SANON_X448_LEN];
+    /* X448 ECDH public key */
+    uint8_t pk[SANON_X448_LEN];
     /* krb5 context for message protection/PRF */
     gss_ctx_id_t rfc4121;
     unsigned is_initiator : 1;

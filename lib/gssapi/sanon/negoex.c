@@ -36,14 +36,14 @@ _gssspi_sanon_query_mechanism_info(OM_uint32 *minor,
 				   gss_const_OID mech_oid,
 				   unsigned char auth_scheme[16])
 {
-    heim_assert(gss_oid_equal(mech_oid, GSS_SANON_X25519_MECHANISM),
+    heim_assert(gss_oid_equal(mech_oid, GSS_SANON_X448_MECHANISM),
 		"Invalid mechanism OID passed to query_mechanism_info");
 
     *minor = 0;
 
-    /* {DEE384FF-1086-4E86-BE78-B94170BFD376} */
+    /* {C5E392BA-39F6-421F-B4DF-A0A9A365000A} */
     memcpy(auth_scheme,
-	   "\xff\x84\xe3\xde\x86\x10\x86\x4e\xbe\x78\xb9\x41\x70\xbf\xd3\x76", 16);
+	   "\xba\x92\xe3\xc5\xf6\x39\x1f\x42\xb4\xdf\xa0\xa9\xa3\x65\x00\x0a", 16);
 
     return GSS_S_COMPLETE;
 }
@@ -72,21 +72,21 @@ _gss_sanon_inquire_negoex_key(OM_uint32 *minor,
         return GSS_S_UNAVAILABLE;
 
     if (initiator_key) {
-        salt.length = sizeof("sanon-x25519-initiator-negoex-key") - 1;
-        salt.value  = rk_UNCONST("sanon-x25519-initiator-negoex-key");
+        salt.length = sizeof("sanon-x448-initiator-negoex-key") - 1;
+        salt.value  = rk_UNCONST("sanon-x448-initiator-negoex-key");
     } else {
-        salt.length = sizeof("sanon-x25519-acceptor-negoex-key") - 1;
-        salt.value  = rk_UNCONST("sanon-x25519-acceptor-negoex-key");
+        salt.length = sizeof("sanon-x448-acceptor-negoex-key") - 1;
+        salt.value  = rk_UNCONST("sanon-x448-acceptor-negoex-key");
     }
 
-    _gss_mg_encode_le_uint32(KRB5_ENCTYPE_AES128_CTS_HMAC_SHA256_128, typebytes);
+    _gss_mg_encode_le_uint32(SANON_ENCTYPE, typebytes);
 
     keytype.length = sizeof(typebytes);
     keytype.value = typebytes;
 
     major = gss_pseudo_random(minor, sc->rfc4121,
 			      GSS_C_PRF_KEY_FULL, &salt,
-			      16, &keyvalue);
+			      SANON_KEY_LEN, &keyvalue);
     if (major == GSS_S_COMPLETE)
 	major = gss_add_buffer_set_member(minor, &keyvalue, data_set);
     if (major == GSS_S_COMPLETE)

@@ -393,7 +393,7 @@ main(int argc, char **argv)
     free(str);
 
     if (anon_flag)
-	mech_oid = GSS_SANON_X25519_MECHANISM;
+	mech_oid = GSS_SANON_X448_MECHANISM;
     else
 	mech_oid = GSS_KRB5_MECHANISM;
 
@@ -503,16 +503,16 @@ main(int argc, char **argv)
                     "import (anon) name error");
 
 	maj_stat = gss_canonicalize_name(&min_stat, name,
-					 GSS_SANON_X25519_MECHANISM,
+					 GSS_SANON_X448_MECHANISM,
 					 &MNname);
 	if (maj_stat != GSS_S_COMPLETE)
-            gss_err(1, maj_stat, min_stat, GSS_SANON_X25519_MECHANISM,
+            gss_err(1, maj_stat, min_stat, GSS_SANON_X448_MECHANISM,
                     "canonicalize (anon) name error");
 
 	maj_stat = gss_display_name(&min_stat, MNname,
 				    &name_buffer, &name_type);
 	if (maj_stat != GSS_S_COMPLETE)
-            gss_err(1, maj_stat, min_stat, GSS_SANON_X25519_MECHANISM,
+            gss_err(1, maj_stat, min_stat, GSS_SANON_X448_MECHANISM,
                     "display_name (anon) name error");
 
 	if (!gss_oid_equal(name_type, GSS_C_NT_ANONYMOUS))

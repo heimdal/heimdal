@@ -64,7 +64,7 @@ static gss_mo_desc sanon_mo[] = {
 	GSS_C_MA_MECH_NAME,
 	GSS_MO_MA,
 	"Mechanism name",
-	rk_UNCONST("SANON-X25519"),
+	rk_UNCONST("SANON-X448"),
 	_gss_mo_get_ctx_as_string,
 	NULL
     },
@@ -72,7 +72,7 @@ static gss_mo_desc sanon_mo[] = {
 	GSS_C_MA_MECH_DESCRIPTION,
 	GSS_MO_MA,
 	"Mechanism description",
-	rk_UNCONST("Heimdal Simple Anonymous (X25519) Mechanism"),
+	rk_UNCONST("Heimdal Simple Anonymous (X448) Mechanism"),
 	_gss_mo_get_ctx_as_string,
 	NULL
     },
@@ -192,8 +192,8 @@ static gss_mo_desc sanon_mo[] = {
 
 static gssapi_mech_interface_desc sanon_mech = {
     GMI_VERSION,
-    "sanon-x25519",
-    { 10, rk_UNCONST("\x2b\x06\x01\x04\x01\xa9\x4a\x1a\x01\x6e") },
+    "sanon-x448",
+    { 10, rk_UNCONST("\x2b\x06\x01\x04\x01\xa9\x4a\x1a\x01\x6f") },
     0,
     NULL,
     _gss_sanon_release_cred,

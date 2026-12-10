@@ -153,7 +153,7 @@ ${kdestroy}
 # not provide mutual authentication (GSS_C_MUTUAL_FLAG).
 #
 
-for mech in sanon-x25519 spnego ; do
+for mech in sanon-x448 spnego ; do
     echo "Trying ${mech} pre-authentication with FAST armor"; > messages.log
     ${kinit} --fast-armor-cache=${acache} --anonymous \
 	--gss-mech=${mech} --gss-name=anonymous @$R 2>/dev/null  || \

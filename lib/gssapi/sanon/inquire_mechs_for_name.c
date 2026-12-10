@@ -45,7 +45,7 @@ _gss_sanon_inquire_mechs_for_name(OM_uint32 *minor_status,
 	return ret;
 
     ret = gss_add_oid_set_member(minor_status,
-				 GSS_SANON_X25519_MECHANISM,
+				 GSS_SANON_X448_MECHANISM,
 				 mech_types);
     if (ret != GSS_S_COMPLETE)
 	gss_release_oid_set(&tmp, mech_types);

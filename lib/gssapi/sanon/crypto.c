@@ -214,25 +214,25 @@ _gss_sanon_pseudo_random(OM_uint32 *minor,
 }
 
 /*
- * Generate a curve25519 secret and public key
+ * Generate an X448 secret and public key
  */
 
 OM_uint32
-_gss_sanon_curve25519_base(OM_uint32 *minor, sanon_ctx sc)
+_gss_sanon_x448_base(OM_uint32 *minor, sanon_ctx sc)
 {
     OM_uint32 maj = GSS_S_FAILURE;
     krb5_context context;
     EVP_PKEY_CTX *kctx = NULL;
     EVP_PKEY *pkey = NULL;
-    size_t pklen = X25519_LEN, sklen = X25519_LEN;
+    size_t pklen = SANON_X448_LEN, sklen = SANON_X448_LEN;
 
     if (krb5_init_context(&context)) {
         *minor = ENOMEM;
         return GSS_S_FAILURE;
     }
 
-    /* Create an X25519 keypair */
-    kctx = EVP_PKEY_CTX_new_from_name(context->ossl->libctx, "X25519",
+    /* Create an X448 keypair */
+    kctx = EVP_PKEY_CTX_new_from_name(context->ossl->libctx, "X448",
                                       context->ossl->propq);
     if (kctx == NULL ||
         EVP_PKEY_keygen_init(kctx) <= 0 ||
@@ -243,11 +243,11 @@ _gss_sanon_curve25519_base(OM_uint32 *minor, sanon_ctx sc)
         return GSS_S_FAILURE;
     }
 
-    /* Export raw public & private (32 bytes each) into sc->pk / sc->sk */
+    /* Export raw public & private (56 bytes each) into sc->pk / sc->sk */
     if (EVP_PKEY_get_raw_public_key(pkey, sc->pk, &pklen) != 1 ||
-        pklen != X25519_LEN ||
+        pklen != SANON_X448_LEN ||
         EVP_PKEY_get_raw_private_key(pkey, sc->sk, &sklen) != 1 ||
-        sklen != X25519_LEN) {
+        sklen != SANON_X448_LEN) {
         *minor = EINVAL; // XXX
     } else {
         *minor = 0;
@@ -266,15 +266,15 @@ _gss_sanon_curve25519_base(OM_uint32 *minor, sanon_ctx sc)
  */
 
 OM_uint32
-_gss_sanon_curve25519(OM_uint32 *minor,
+_gss_sanon_x448(OM_uint32 *minor,
 		      sanon_ctx sc,
 		      gss_buffer_t pk,
 		      OM_uint32 gss_flags,
 		      const gss_channel_bindings_t input_chan_bindings,
 		      gss_buffer_t session_key)
 {
-    uint8_t shared[X25519_LEN], *p;
-    size_t shlen = X25519_LEN;
+    uint8_t shared[SANON_X448_LEN], *p;
+    size_t shlen = SANON_X448_LEN;
     krb5_error_code ret;
     krb5_context context;
     krb5_data kdf_K1, kdf_label, kdf_context, keydata;
@@ -283,7 +283,7 @@ _gss_sanon_curve25519(OM_uint32 *minor,
 
     _mg_buffer_zero(session_key);
 
-    if (pk == GSS_C_NO_BUFFER || pk->length != X25519_LEN)
+    if (pk == GSS_C_NO_BUFFER || pk->length != SANON_X448_LEN)
 	return GSS_S_DEFECTIVE_TOKEN;
 
     ret = krb5_init_context(&context);
@@ -292,13 +292,13 @@ _gss_sanon_curve25519(OM_uint32 *minor,
 	return GSS_S_FAILURE;
     }
 
-    sk = EVP_PKEY_new_raw_private_key_ex(context->ossl->libctx, "X25519",
+    sk = EVP_PKEY_new_raw_private_key_ex(context->ossl->libctx, "X448",
                                          context->ossl->propq, sc->sk,
-                                         X25519_LEN);
-    peer = EVP_PKEY_new_raw_public_key_ex(context->ossl->libctx, "X25519",
+                                         SANON_X448_LEN);
+    peer = EVP_PKEY_new_raw_public_key_ex(context->ossl->libctx, "X448",
                                           context->ossl->propq,
                                           (const unsigned char *)pk->value,
-                                          X25519_LEN);
+                                          SANON_X448_LEN);
     if (sk == NULL || peer == NULL) {
         *minor = EINVAL;
         EVP_PKEY_free(sk);
@@ -312,7 +312,7 @@ _gss_sanon_curve25519(OM_uint32 *minor,
         EVP_PKEY_derive_init(dctx) != 1 ||
         EVP_PKEY_derive_set_peer(dctx, peer) != 1 ||
         EVP_PKEY_derive(dctx, shared, &shlen) != 1 ||
-        shlen != X25519_LEN)
+        shlen != SANON_X448_LEN)
     {
         *minor = EINVAL;
         EVP_PKEY_CTX_free(dctx);
@@ -329,11 +329,11 @@ _gss_sanon_curve25519(OM_uint32 *minor,
     kdf_K1.data = shared;
     kdf_K1.length = sizeof(shared);
 
-    kdf_label.data = rk_UNCONST("sanon-x25519");
-    kdf_label.length = sizeof("sanon-x25519") - 1;
+    kdf_label.data = rk_UNCONST("sanon-x448");
+    kdf_label.length = sizeof("sanon-x448") - 1;
 
     ret = krb5_data_alloc(&kdf_context,
-			  2 * X25519_LEN + 8 +
+			  2 * SANON_X448_LEN + 8 +
 			  (input_chan_bindings ? input_chan_bindings->application_data.length : 0));
     if (ret != 0) {
 	krb5_free_context(context);
@@ -350,7 +350,7 @@ _gss_sanon_curve25519(OM_uint32 *minor,
 	memcpy(p, pk->value, pk->length);
 	memcpy(&p[sizeof(sc->pk)], sc->pk, sizeof(sc->pk));
     }
-    p += 2 * crypto_scalarmult_curve25519_BYTES;
+    p += 2 * SANON_X448_LEN;
     _gss_mg_encode_be_uint32(0, p); /* upper 32 bits presently unused */
     p += 4;
     _gss_mg_encode_be_uint32(gss_flags, p);
@@ -362,10 +362,10 @@ _gss_sanon_curve25519(OM_uint32 *minor,
 	       input_chan_bindings->application_data.length);
     }
 
-    ret = krb5_data_alloc(&keydata, 16);
+    ret = krb5_data_alloc(&keydata, SANON_KEY_LEN);
     if (ret == 0) {
 	ret = _krb5_SP800_108_HMAC_KDF(context, &kdf_K1, &kdf_label,
-				       &kdf_context, EVP_sha256(), &keydata);
+				       &kdf_context, EVP_sha384(), &keydata);
 
 	session_key->length = keydata.length;
 	session_key->value = keydata.data;
@@ -391,7 +391,7 @@ _gss_sanon_import_rfc4121_context(OM_uint32 *minor,
 				  gss_const_buffer_t session_key)
 {
     return _gss_mg_import_rfc4121_context(minor, sc->is_initiator, gss_flags,
-                                          KRB5_ENCTYPE_AES128_CTS_HMAC_SHA256_128,
+                                          SANON_ENCTYPE,
                                           session_key, &sc->rfc4121);
 }
 

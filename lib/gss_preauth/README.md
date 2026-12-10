@@ -62,7 +62,7 @@ set.
 
 The `gss_mechanisms_allowed` option can be used to limit the set of GSS-API
 mechanisms which are allowed to perform pre-authentication. Mechanisms are
-specified as dot-separated OIDs or by a short name, such as `sanon-x25519`.
+specified as dot-separated OIDs or by a short name, such as `sanon-x448`.
 
 The `enable_gss_auth_data` option will include a composite GSS name in the
 authorization data of returned tickets.

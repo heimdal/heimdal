@@ -47,6 +47,6 @@ _gss_sanon_export_name(OM_uint32 *minor,
     if (!is_anonymous)
 	return GSS_S_BAD_NAME;
 
-    return gss_mg_export_name(minor, GSS_SANON_X25519_MECHANISM,
+    return gss_mg_export_name(minor, GSS_SANON_X448_MECHANISM,
 			      &is_anonymous, 1, exported_name);
 }

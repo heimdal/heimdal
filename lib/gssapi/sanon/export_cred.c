@@ -55,7 +55,7 @@ _gss_sanon_export_cred(OM_uint32 *minor,
 	return GSS_S_FAILURE;
     }
 
-    major = _gss_mg_store_oid(minor, sp, GSS_SANON_X25519_MECHANISM);
+    major = _gss_mg_store_oid(minor, sp, GSS_SANON_X448_MECHANISM);
     if (major) {
 	gss_release_buffer(&junk, &buf);
 	krb5_storage_free(sp);

@@ -790,8 +790,8 @@ acquire_cred(struct acquire_cred_options *opt, int argc, char **argv)
                 maj = gss_add_oid_set_member(&min, GSS_NTLM_MECHANISM, &mechs);
             } else if (strcmp(opt->mech_strings.strings[i], "spnego") == 0) {
                 maj = gss_add_oid_set_member(&min, GSS_SPNEGO_MECHANISM, &mechs);
-            } else if (strcmp(opt->mech_strings.strings[i], "sanon_x25519") == 0) {
-                maj = gss_add_oid_set_member(&min, GSS_SANON_X25519_MECHANISM, &mechs);
+            } else if (strcmp(opt->mech_strings.strings[i], "sanon_x448") == 0) {
+                maj = gss_add_oid_set_member(&min, GSS_SANON_X448_MECHANISM, &mechs);
             } else {
                 gss_OID mech = gss_name_to_oid(opt->mech_strings.strings[i]);
 

@@ -105,7 +105,7 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
     flags |= req_flags & SANON_PROTOCOL_FLAG_MASK;
 
     if (sc == NULL) {
-	uint8_t pk_and_flags[crypto_scalarmult_curve25519_BYTES + 8];
+	uint8_t pk_and_flags[SANON_X448_LEN + 8];
 
 	if (input_token != GSS_C_NO_BUFFER && input_token->length != 0) {
 	    major = GSS_S_DEFECTIVE_TOKEN;
@@ -122,7 +122,7 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
         sc->is_initiator = 1;
 
 	/* compute public and secret keys */
-	major = _gss_sanon_curve25519_base(minor, sc);
+	major = _gss_sanon_x448_base(minor, sc);
 	if (major != GSS_S_COMPLETE)
 	    goto out;
 
@@ -140,7 +140,7 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
 
 	/* send public key to acceptor */
 	major = gss_encapsulate_token(&mech_token,
-				      GSS_SANON_X25519_MECHANISM,
+				      GSS_SANON_X448_MECHANISM,
 				      output_token);
 	if (major != GSS_S_COMPLETE)
 	    goto out;
@@ -152,7 +152,7 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
 	gss_buffer_desc pk, hok_mic;
 
 	if (input_token == GSS_C_NO_BUFFER ||
-	    input_token->length < crypto_scalarmult_curve25519_BYTES) {
+	    input_token->length < SANON_X448_LEN) {
 	    major = GSS_S_DEFECTIVE_TOKEN;
 	    goto out;
 	} else if (sc->rfc4121 != GSS_C_NO_CONTEXT || !(sc->is_initiator)) {
@@ -160,11 +160,11 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
 	    goto out;
 	}
 
-	pk.length = crypto_scalarmult_curve25519_BYTES;
+	pk.length = SANON_X448_LEN;
 	pk.value = input_token->value;
 
 	/* compute shared secret */
-	major = _gss_sanon_curve25519(minor, sc, &pk,
+	major = _gss_sanon_x448(minor, sc, &pk,
 				      flags & SANON_PROTOCOL_FLAG_MASK,
 				      input_chan_bindings, &session_key);
 	if (major != GSS_S_COMPLETE)
@@ -193,7 +193,7 @@ _gss_sanon_init_sec_context(OM_uint32 *minor,
 
 out:
     if (actual_mech_type)
-	*actual_mech_type = GSS_SANON_X25519_MECHANISM;
+	*actual_mech_type = GSS_SANON_X448_MECHANISM;
 
     if (GSS_ERROR(major)) {
 	_gss_sanon_delete_sec_context(&tmp, (gss_ctx_id_t *)&sc, GSS_C_NO_BUFFER);

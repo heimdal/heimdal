@@ -165,11 +165,11 @@ test_run env HOPS=4 KEY=accept-always ${context} \
 
 unset GSS_MECH_CONFIG
 
-test_section "test context building for sanon-x25519"
-for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
+test_section "test context building for sanon-x448"
+for mech in sanon-x448 sanon-x448iov spnego spnegoiov; do
 	iov=""
-	if [ "$mech" = "sanon-x25519iov" ] ; then
-	    mech="sanon-x25519"
+	if [ "$mech" = "sanon-x448iov" ] ; then
+	    mech="sanon-x448"
 	    iov="--iov"
 	fi
 	if [ "$mech" = "spnegoiov" ] ; then
@@ -180,7 +180,7 @@ for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
 	test_section "${mech} anon-flag ${iov}"
 	test_run ${context} --mech-type=${mech} \
 	    --anonymous \
-	    --ret-mech-type=sanon-x25519 \
+	    --ret-mech-type=sanon-x448 \
 	    --i-channel-bindings=negoex_sanon_test_h5l_se \
 	    --a-channel-bindings=negoex_sanon_test_h5l_se \
 	    --wrapunwrap ${iov} \
@@ -190,7 +190,7 @@ for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
 	test_run env KRB5_TRACE=0-/FILE:/dev/stderr ${context} --mech-type=${mech} \
 	    --anonymous \
 	    --client-name=WELLKNOWN/ANONYMOUS@WELLKNOWN:ANONYMOUS \
-	    --ret-mech-type=sanon-x25519 \
+	    --ret-mech-type=sanon-x448 \
 	    --i-channel-bindings=negoex_sanon_test_h5l_se \
 	    --a-channel-bindings=negoex_sanon_test_h5l_se \
 	    --wrapunwrap ${iov} \
@@ -199,18 +199,18 @@ for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
 	test_section "${mech} anon-acceptor ${iov}"
 	test_run env KRB5_TRACE=0-/FILE:/dev/stderr ${context} --mech-type=${mech} \
 	    --anonymous \
-	    --ret-mech-type=sanon-x25519 \
+	    --ret-mech-type=sanon-x448 \
 	    --i-channel-bindings=negoex_sanon_test_h5l_se \
 	    --a-channel-bindings=negoex_sanon_test_h5l_se \
 	    --wrapunwrap ${iov} \
 	    WELLKNOWN@ANONYMOUS
 done
 
-test_section "export-import-context for sanon-x25519"
-for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
+test_section "export-import-context for sanon-x448"
+for mech in sanon-x448 sanon-x448iov spnego spnegoiov; do
 	iov=""
-	if [ "$mech" = "sanon-x25519iov" ] ; then
-	    mech="sanon-x25519"
+	if [ "$mech" = "sanon-x448iov" ] ; then
+	    mech="sanon-x448"
 	    iov="--iov"
 	fi
 	if [ "$mech" = "spnegoiov" ] ; then
@@ -237,7 +237,7 @@ for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
 
 done
 
-test_section "dce-style for sanon-x25519"
+test_section "dce-style for sanon-x448"
 for mech in spnego spnegoiov; do
 	iov=""
 	if [ "$mech" = "spnegoiov" ] ; then

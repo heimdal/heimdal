@@ -70,7 +70,7 @@ _gss_sanon_accept_sec_context(OM_uint32 *minor,
     }
 
     major = gss_decapsulate_token(input_token,
-				  GSS_SANON_X25519_MECHANISM,
+				  GSS_SANON_X448_MECHANISM,
 				  &mech_input_token);
     if (major != GSS_S_COMPLETE)
 	goto out;
@@ -83,24 +83,24 @@ _gss_sanon_accept_sec_context(OM_uint32 *minor,
     }
 
     /* initiator token can include optional 64-bit flags */
-    if (mech_input_token.length != crypto_scalarmult_curve25519_BYTES &&
-	mech_input_token.length != crypto_scalarmult_curve25519_BYTES + 8) {
+    if (mech_input_token.length != SANON_X448_LEN &&
+	mech_input_token.length != SANON_X448_LEN + 8) {
 	*minor = 0;
 	major = GSS_S_DEFECTIVE_TOKEN;
 	goto out;
     }
 
     initiator_pk = mech_input_token;
-    initiator_pk.length = crypto_scalarmult_curve25519_BYTES;
+    initiator_pk.length = SANON_X448_LEN;
 
     /* compute public and secret keys */
-    major = _gss_sanon_curve25519_base(minor, sc);
+    major = _gss_sanon_x448_base(minor, sc);
     if (major != GSS_S_COMPLETE)
 	goto out;
 
-    if (mech_input_token.length > crypto_scalarmult_curve25519_BYTES) {
+    if (mech_input_token.length > SANON_X448_LEN) {
 	/* extra flags */
-	uint8_t *p = (uint8_t *)mech_input_token.value + crypto_scalarmult_curve25519_BYTES;
+	uint8_t *p = (uint8_t *)mech_input_token.value + SANON_X448_LEN;
 	uint32_t dummy;
 
 	_gss_mg_decode_be_uint32(p, &dummy); /* upper 32 bits presently unused */
@@ -108,7 +108,7 @@ _gss_sanon_accept_sec_context(OM_uint32 *minor,
     }
 
     /* compute shared secret */
-    major = _gss_sanon_curve25519(minor, sc, &initiator_pk, req_flags,
+    major = _gss_sanon_x448(minor, sc, &initiator_pk, req_flags,
 				  input_chan_bindings, &session_key);
     if (major != GSS_S_COMPLETE)
 	goto out;
@@ -154,7 +154,7 @@ _gss_sanon_accept_sec_context(OM_uint32 *minor,
 
 out:
     if (mech_type)
-	*mech_type = GSS_SANON_X25519_MECHANISM;
+	*mech_type = GSS_SANON_X448_MECHANISM;
     if (delegated_cred_handle)
 	*delegated_cred_handle = GSS_C_NO_CREDENTIAL;
     if (GSS_ERROR(major)) {

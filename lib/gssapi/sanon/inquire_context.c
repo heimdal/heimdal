@@ -57,7 +57,7 @@ _gss_sanon_inquire_context(OM_uint32 *minor,
     if (lifetime_rec)
 	*lifetime_rec = GSS_C_INDEFINITE;
     if (mech_type)
-	*mech_type = GSS_SANON_X25519_MECHANISM;
+	*mech_type = GSS_SANON_X448_MECHANISM;
     if (sc->rfc4121 == GSS_C_NO_CONTEXT) {
         if (locally_initiated)
             *locally_initiated = sc->is_initiator;

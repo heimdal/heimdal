@@ -74,11 +74,11 @@ rm -f "${keytabfile}" "${cachefile}" "${nokeytabfile}" "${nocachefile}"
 
 test_init
 
-test_section "KDC-free GSS SAnon-X25519"
-for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
+test_section "KDC-free GSS SAnon-X448"
+for mech in sanon-x448 sanon-x448iov spnego spnegoiov; do
     iov=""
-    if [ "$mech" = "sanon-x25519iov" ] ; then
-	mech="sanon-x25519"
+    if [ "$mech" = "sanon-x448iov" ] ; then
+	mech="sanon-x448"
 	iov="--iov"
     fi
     if [ "$mech" = "spnegoiov" ] ; then
@@ -86,10 +86,10 @@ for mech in sanon-x25519 sanon-x25519iov spnego spnegoiov; do
 	iov="--iov"
     fi
 
-    test_section "KDC-free GSS ${mech} SAnon-X25519 ${iov}"
+    test_section "KDC-free GSS ${mech} SAnon-X448 ${iov}"
     test_run env KRB5CCNAME="${nocache}" KRB5_KTNAME="${nokeytab}" \
 	${context} --mech-type=${mech} --anonymous \
-	--ret-mech-type=sanon-x25519 \
+	--ret-mech-type=sanon-x448 \
 	--i-channel-bindings=negoex_sanon_test_h5l_se \
 	--a-channel-bindings=negoex_sanon_test_h5l_se \
 	--wrapunwrap ${iov} "${target}"

@@ -52,7 +52,7 @@ _gss_sanon_inquire_names_for_mech(OM_uint32 *minor,
 
     *minor = 0;
 
-    if (gss_oid_equal(mechanism, GSS_SANON_X25519_MECHANISM) == 0 &&
+    if (gss_oid_equal(mechanism, GSS_SANON_X448_MECHANISM) == 0 &&
 	gss_oid_equal(mechanism, GSS_C_NULL_OID) == 0) {
 	*name_types = GSS_C_NO_OID_SET;
 	return GSS_S_BAD_MECH;

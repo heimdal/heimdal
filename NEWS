@@ -101,7 +101,9 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - GSS: Add name attributes support, with support for many basic attributes
         and PAC buffer accessors too.
  - GSS: Add SANON mechanism for anonymous-only key exchange using
-        elliptic curve Diffie-Hellman (ECDH) with Curve25519.
+        elliptic curve Diffie-Hellman (ECDH) with X448 (SAnon-X448,
+        1.3.6.1.4.1.5322.26.1.111), and aes256-cts-hmac-sha384-192 for
+        message protection.
  - GSS: Support fragmented tokens reassembly (for SMB).
  - GSS: Support client keytab.
  - GSS: Add NegoEx support.

@@ -102,7 +102,15 @@ trap cleanup EXIT INT TERM
 
 ec=0
 
-@top_builddir@/tests/kdc/kcm-opcodes disabled || { ec=1 ; eval "${testfailed}"; }
+# On macOS, Heimdal's IPC tries Mach before Unix domain sockets, and the OS
+# ships its own kcm registered as org.h5l.kcm, so KCM clients there talk to
+# the system kcm rather than the one started above.  Only run the opcode test
+# where it can reach our kcm.
+case "$(uname -s)" in
+Darwin) echo "Skipping KCM opcode test on macOS";;
+*)      @top_builddir@/tests/kdc/kcm-opcodes disabled ||
+            { ec=1 ; eval "${testfailed}"; };;
+esac
 
 export KRB5CCNAME=SCC:${objdir}/sdb
 

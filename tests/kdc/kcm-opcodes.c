@@ -43,7 +43,7 @@ call_op(krb5_context context, kcm_operation opcode, const char *name,
 
     in.length = data.length;
     in.data = data.data;
-    ret = heim_ipc_init_context("ANY:org.h5l.kcm", &ipc);
+    ret = heim_ipc_init_context("UNIX:org.h5l.kcm", &ipc);
     if (ret == 0) {
         ret = heim_ipc_call(ipc, &in, &out, NULL);
         heim_ipc_free_context(ipc);

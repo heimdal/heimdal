@@ -83,7 +83,7 @@ gss_set_sec_context_option (OM_uint32 *minor_status,
 		}
 	} else {
 		mi = ctx->gc_mech;
-		if (mi->gm_set_sec_context_option != NULL) {
+		if (mi != NULL && mi->gm_set_sec_context_option != NULL) {
 			major_status = mi->gm_set_sec_context_option(minor_status,
 				&ctx->gc_ctx, object, value);
 			if (major_status != GSS_S_COMPLETE)

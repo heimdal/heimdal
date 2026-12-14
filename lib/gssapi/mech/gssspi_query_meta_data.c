@@ -70,6 +70,8 @@ gssspi_query_meta_data(
 	allocated_ctx = 1;
     } else {
 	m = ctx->gc_mech;
+	if (m == NULL)
+	    return GSS_S_NO_CONTEXT;
 	mech_type = &m->gm_mech_oid;
 	allocated_ctx = 0;
     }

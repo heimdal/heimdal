@@ -40,6 +40,8 @@ gss_duplicate_name(OM_uint32 *minor_status,
 
 	*minor_status = 0;
 	*dest_name = GSS_C_NO_NAME;
+	if (name == NULL)
+		return (GSS_S_BAD_NAME);
 
 	/*
 	 * If this name has a value (i.e. it didn't come from

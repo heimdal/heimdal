@@ -61,7 +61,7 @@ gss_inquire_context(OM_uint32 *minor_status,
 	    *mech_type = GSS_C_NO_OID;
 	src_mn = targ_mn = GSS_C_NO_NAME;
 
-	if (ctx == NULL || ctx->gc_ctx == NULL) {
+	if (ctx == NULL || ctx->gc_mech == NULL || ctx->gc_ctx == NULL) {
 	    *minor_status = 0;
 	    return GSS_S_NO_CONTEXT;
 	}

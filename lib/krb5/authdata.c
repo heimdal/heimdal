@@ -115,9 +115,13 @@ _kdc_tkt_insert_pac(krb5_context context,
 
     heim_assert(tkt->authorization_data->len != 0, "No authorization_data!");
     ade = tkt->authorization_data->val[tkt->authorization_data->len - 1];
-    for (i = 0; i < tkt->authorization_data->len - 1; i++) {
-	tkt->authorization_data->val[i + 1] = tkt->authorization_data->val[i];
-    }
+    /*
+     * Shift the existing elements up by one, from the end, so that each
+     * element is moved exactly once (shifting from the front would copy
+     * val[0] into every slot and lead to multiple frees of its contents).
+     */
+    for (i = tkt->authorization_data->len - 1; i > 0; i--)
+	tkt->authorization_data->val[i] = tkt->authorization_data->val[i - 1];
     tkt->authorization_data->val[0] = ade;
 
     return 0;

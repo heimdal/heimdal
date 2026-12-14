@@ -35,7 +35,13 @@ gss_process_context_token(OM_uint32 *minor_status,
 {
 	const struct _gss_context *ctx =
 	    (const struct _gss_context *)context_handle;
-	gssapi_mech_interface m = ctx->gc_mech;
+	gssapi_mech_interface m;
+
+	if (ctx == NULL || ctx->gc_mech == NULL || ctx->gc_ctx == NULL) {
+	    *minor_status = 0;
+	    return GSS_S_NO_CONTEXT;
+	}
+	m = ctx->gc_mech;
 
 	return (m->gm_process_context_token(minor_status, ctx->gc_ctx,
 		    token_buffer));

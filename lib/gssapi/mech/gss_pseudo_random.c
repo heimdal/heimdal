@@ -50,7 +50,7 @@ gss_pseudo_random(OM_uint32 *minor_status,
     _mg_buffer_zero(prf_out);
     *minor_status = 0;
 
-    if (ctx == NULL) {
+    if (ctx == NULL || ctx->gc_mech == NULL || ctx->gc_ctx == NULL) {
 	*minor_status = 0;
 	return GSS_S_NO_CONTEXT;
     }

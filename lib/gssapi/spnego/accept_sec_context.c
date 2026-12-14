@@ -937,8 +937,27 @@ acceptor_continue
 	    }
 	    if (ret == GSS_S_COMPLETE)
 		ctx->flags.open = 1;
-	} else
+	} else if (ctx->flags.open) {
+	    /* Mechanism already complete; this token carries only a MIC */
 	    ret = GSS_S_COMPLETE;
+	} else {
+	    /*
+	     * A negTokenResp without a responseToken cannot complete a
+	     * mechanism that has not completed.  Treating it as complete
+	     * would return GSS_S_COMPLETE with no mechanism context, no
+	     * source name, and no channel binding or MIC verification
+	     * (GHSA-3pcr-c632-6c5r).
+	     */
+	    free_NegotiationToken(&nt);
+	    send_reject(&junk, GSS_C_NO_BUFFER, output_token);
+	    HEIMDAL_MUTEX_unlock(&ctx->ctx_id_mutex);
+	    *minor_status = 0;
+	    return gss_mg_set_error_string(GSS_SPNEGO_MECHANISM,
+					   GSS_S_DEFECTIVE_TOKEN, 0,
+					   "SPNEGO negTokenResp without "
+					   "responseToken before the "
+					   "mechanism completed");
+	}
 
 	if (ret == GSS_S_COMPLETE)
 	    ret = acceptor_complete(minor_status,

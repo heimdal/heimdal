@@ -962,6 +962,68 @@ check_ticket_signature(krb5_context context,
 }
 
 
+/*
+ * _kdc_tkt_insert_pac() must move the existing authorization data
+ * elements up by one, preserving their order, without aliasing any of
+ * them (GHSA-3pcr-c632-6c5r: shifting from the front copied val[0] into
+ * every slot, and freeing the ticket then freed val[0]'s data n times).
+ */
+static void
+check_insert_pac(krb5_context context)
+{
+    static const char *ad[] = { "first", "second", "third" };
+    EncTicketPart et;
+    krb5_data data;
+    krb5_data before[3];
+    krb5_error_code ret;
+    size_t i, j;
+
+    memset(&et, 0, sizeof(et));
+
+    for (i = 0; i < sizeof(ad)/sizeof(ad[0]); i++) {
+	data.data = rk_UNCONST(ad[i]);
+	data.length = strlen(ad[i]);
+	ret = _kdc_tkt_add_if_relevant_ad(context, &et, 1000 + i, &data);
+	if (ret)
+	    krb5_err(context, 1, ret, "_kdc_tkt_add_if_relevant_ad");
+	ret = der_copy_octet_string(&et.authorization_data->val[i].ad_data,
+				    &before[i]);
+	if (ret)
+	    krb5_err(context, 1, ret, "der_copy_octet_string");
+    }
+
+    data.data = rk_UNCONST("not really a PAC");
+    data.length = strlen(data.data);
+    ret = _kdc_tkt_insert_pac(context, &et, &data);
+    if (ret)
+	krb5_err(context, 1, ret, "_kdc_tkt_insert_pac");
+
+    if (et.authorization_data->len != 4)
+	krb5_errx(context, 1, "_kdc_tkt_insert_pac: wrong AD count %u",
+		  (unsigned)et.authorization_data->len);
+
+    for (i = 0; i < 4; i++) {
+	for (j = i + 1; j < 4; j++) {
+	    if (et.authorization_data->val[i].ad_data.data ==
+		et.authorization_data->val[j].ad_data.data)
+		krb5_errx(context, 1, "_kdc_tkt_insert_pac: AD elements "
+			  "%u and %u alias each other", (unsigned)i,
+			  (unsigned)j);
+	}
+    }
+
+    for (i = 0; i < 3; i++) {
+	if (der_heim_octet_string_cmp(&et.authorization_data->val[i + 1].ad_data,
+				      &before[i]) != 0)
+	    krb5_errx(context, 1, "_kdc_tkt_insert_pac: AD element %u "
+		      "moved or changed", (unsigned)i);
+	der_free_octet_string(&before[i]);
+    }
+
+    /* Would be a double free with the old shift */
+    free_EncTicketPart(&et);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1255,6 +1317,8 @@ main(int argc, char **argv)
 	for (tkt = pac_tickets; tkt->name != NULL; tkt++)
 	    check_ticket_signature(context, tkt);
     }
+
+    check_insert_pac(context);
 
     krb5_free_context(context);
 

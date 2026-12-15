@@ -58,7 +58,9 @@ if [ -f ${objdir}/${tst}.cf ]; then
 else
     KRB5_CONFIG="${objdir}/krb5.conf"
 fi
-export KRB5_CONFIG
+# The config files double as hx509.conf(5) (rsa_min_bits)
+HX509_CONFIG="${KRB5_CONFIG}"
+export KRB5_CONFIG HX509_CONFIG
 
 rm -f ${keytabfile}
 rm -f current-db*

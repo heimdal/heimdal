@@ -3,6 +3,9 @@
 [libdefaults]
 	default_realm = HEIMDAL.CITI.UMICH.EDU
 	no-addresses = TRUE
+	# This file doubles as hx509.conf(5) (see test_can): this 2007 MIT
+	# client's 1024-bit RSA key is refused by default
+	rsa_min_bits = 1024
 
 [appdefaults]
 	pkinit_anchors = FILE:@srcdir@/../../lib/hx509/data/ca.crt
@@ -14,6 +17,8 @@
 
 [kdc]
 	enable-pkinit = yes
+	# This 2007 MIT client signs with SHA-1, which is refused by default
+	pkinit_allow_sha1_signatures = true
 	pkinit_identity = FILE:@srcdir@/../../lib/hx509/data/kdc.crt,@srcdir@/../../lib/hx509/data/kdc.key
 	pkinit_anchors = FILE:@srcdir@/../../lib/hx509/data/ca.crt,@srcdir@/mit-pkinit-20070607.ca.crt
 

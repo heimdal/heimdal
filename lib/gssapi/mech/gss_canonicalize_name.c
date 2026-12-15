@@ -70,6 +70,8 @@ gss_canonicalize_name(OM_uint32 *minor_status,
 	major_status = _gss_find_mn(minor_status, name, mech_type, &mn);
 	if (major_status)
 		return major_status;
+	if (mn == NULL)
+		return GSS_S_BAD_NAME;
 
 	m = mn->gmn_mech;
 	major_status = m->gm_canonicalize_name(minor_status,

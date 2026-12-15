@@ -1490,7 +1490,17 @@ kcm_op_do_ntlm(krb5_context context,
 	goto error;
     }
 
-    type3.username = c->user;
+    /*
+     * type3.username is freed below, so it must not alias the stored
+     * credential's user name (GHSA-3pcr-c632-6c5r: freeing c->user here
+     * left a dangling pointer in the credential list that later list,
+     * lookup, delete, and free operations used).
+     */
+    type3.username = strdup(c->user);
+    if (type3.username == NULL) {
+	ret = ENOMEM;
+	goto error;
+    }
     type3.flags = type2.flags;
     type3.targetname = type2.targetname;
     type3.ws = rk_UNCONST("workstation");

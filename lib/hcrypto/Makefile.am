@@ -100,6 +100,29 @@ check_SCRIPTS = $(SCRIPT_TESTS)
 
 TESTS = $(PROGRAM_TESTS) $(SCRIPT_TESTS)
 
+## With OpenSSL 3.x the tests above run with the legacy provider enabled
+## (see AM_TESTS_ENVIRONMENT) and so use OpenSSL for RC2, RC4, DES and
+## MD4.  Run them again with only the default provider to exercise the
+## fallback to hcrypto's own implementations.
+if OPENSSL_LEGACY_PROVIDER
+check-local::
+	@echo "Re-running hcrypto tests without the OpenSSL legacy provider"; \
+	failed=0; all=0; \
+	for t in $(TESTS); do \
+	  all=`expr $$all + 1`; \
+	  if OPENSSL_CONF=$(abs_top_srcdir)/cf/openssl-default.cnf \
+	     srcdir=$(srcdir) $(TESTS_ENVIRONMENT) ./$$t \
+	     > $$t.nolegacy.log 2>&1; then \
+	    echo "PASS (no legacy provider): $$t"; \
+	  else \
+	    echo "FAIL (no legacy provider): $$t (see $$t.nolegacy.log)"; \
+	    failed=`expr $$failed + 1`; \
+	  fi; \
+	done; \
+	echo "$$failed of $$all tests failed without the legacy provider"; \
+	test "$$failed" -eq 0
+endif
+
 LDADD = $(lib_LTLIBRARIES) $(LIB_roken) $(LIB_openssl_crypto)
 test_rand_LDADD = $(LDADD) -lm
 
@@ -325,8 +348,8 @@ CLEANFILES = \
 	test_crypto \
 	test-out* \
 	test_crypto.tmp \
-	test_crypto.tmp
-
+	test_crypto.tmp \
+	*.nolegacy.log
 EXTRA_DIST = \
 	NTMakefile \
 	DESperate.txt \

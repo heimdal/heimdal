@@ -55,6 +55,7 @@ EXTRA_DIST = \
 	cf/valgrind-suppressions \
 	cf/maybe-valgrind.sh \
 	cf/openssl-legacy.cnf \
+	cf/openssl-default.cnf \
 	cf/symbol-version.py \
 	cf/w32-check-exported-symbols.pl \
 	cf/w32-def-from-dll.pl \

@@ -20,7 +20,8 @@ jobs:
           dnf install -y \
             autoconf automake bison flex gcc gcc-c++ git libtool make \
             pkgconf-pkg-config python3 perl perl-JSON \
-            openssl openssl-devel libcom_err-devel libdb-devel libedit-devel \
+            openssl openssl-devel openssl-devel-engine \
+            libcom_err-devel libdb-devel libedit-devel \
             libcap-ng-devel keyutils-libs-devel libmicrohttpd-devel \
             ncurses-devel openldap-devel readline-devel sqlite-devel \
             findutils hostname iproute procps-ng tar gzip which

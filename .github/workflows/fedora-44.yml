@@ -42,6 +42,9 @@ jobs:
 
       - name: Test
         timeout-minutes: 40
+        # Legacy hx509 test certificates use SHA-1 signatures.
+        env:
+          OPENSSL_ENABLE_SHA1_SIGNATURES: '1'
         run: make -C build check
 
       - name: Failed test logs

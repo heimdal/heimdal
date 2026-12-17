@@ -538,7 +538,11 @@ AC_NEED_PROTO([
 #endif],
 inet_aton)
 
-AC_FIND_FUNC_NO_LIBS(crypt, crypt)dnl
+AC_FIND_FUNC_NO_LIBS(crypt, crypt, [
+#ifdef HAVE_CRYPT_H
+#include <crypt.h>
+#endif
+#include <unistd.h>], ["", ""])dnl
 
 AC_REQUIRE([rk_BROKEN_REALLOC])dnl
 

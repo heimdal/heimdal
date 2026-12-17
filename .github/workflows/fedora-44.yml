@@ -44,9 +44,11 @@ jobs:
 
       - name: Test
         timeout-minutes: 40
-        # Legacy hx509 test certificates use SHA-1 signatures.
+        # Legacy hx509 fixtures use SHA-1 signatures. Keep Fedora's krb5.conf
+        # from overriding the test suite's default cache type.
         env:
           OPENSSL_ENABLE_SHA1_SIGNATURES: '1'
+          KRB5_CONFIG: /dev/null
         run: make -C build check
 
       - name: Failed test logs

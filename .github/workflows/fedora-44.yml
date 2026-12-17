@@ -24,7 +24,7 @@ jobs:
             libcom_err-devel libdb-devel libedit-devel \
             libcap-ng-devel keyutils-libs-devel libmicrohttpd-devel \
             ncurses-devel openldap-devel readline-devel sqlite-devel \
-            findutils hostname iproute procps-ng tar gzip which
+            findutils hostname iproute procps-ng tar gzip texinfo which
 
       - name: Check out source
         uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
           mkdir build
           cd build
           ../configure --enable-maintainer-mode --enable-developer \
-            --with-ldap --with-readline=yes \
+            --with-readline=yes \
             CFLAGS='-g -Wnonnull -Wno-error=shadow -Wno-error=bad-function-cast -Wno-error=unused-function -Wno-error=unused-result -Wno-error=deprecated-declarations -Wno-error=discarded-qualifiers'
           make -j4
 

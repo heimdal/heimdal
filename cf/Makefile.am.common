@@ -12,6 +12,12 @@ endif
 
 AM_CFLAGS = $(WFLAGS)
 
+## With OpenSSL 3.x the tests need the legacy provider; an OPENSSL_CONF
+## already set in the environment takes precedence.
+if OPENSSL_LEGACY_PROVIDER
+AM_TESTS_ENVIRONMENT = OPENSSL_CONF="$${OPENSSL_CONF:-$(abs_top_srcdir)/cf/openssl-legacy.cnf}"; export OPENSSL_CONF;
+endif
+
 CP	= cp
 
 ## set build_HEADERZ to headers that should just be installed in build tree
@@ -114,7 +120,7 @@ install-build-headers:: $(include_HEADERS) $(dist_include_HEADERS) $(nodist_incl
 all-local: install-build-headers
 
 check-local::
-	@if test '$(CHECK_LOCAL)' = "no-check-local"; then \
+	@$(AM_TESTS_ENVIRONMENT) if test '$(CHECK_LOCAL)' = "no-check-local"; then \
 	  foo=''; elif test '$(CHECK_LOCAL)'; then \
 	  foo='$(CHECK_LOCAL)'; else \
 	  foo='$(PROGRAMS)'; fi; \

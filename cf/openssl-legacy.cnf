@@ -1,0 +1,21 @@
+# OpenSSL 3.x configuration used by the Heimdal test suite.
+#
+# OpenSSL 3 moved RC4, RC2, MD4 and single DES into the "legacy"
+# provider, which is not loaded by default.  Heimdal's hcrypto ossl
+# backend and the arcfour/DES enctype tests require them.  Once any
+# provider is activated explicitly the "default" provider must be
+# activated too.
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+legacy = legacy_sect
+
+[default_sect]
+activate = 1
+
+[legacy_sect]
+activate = 1

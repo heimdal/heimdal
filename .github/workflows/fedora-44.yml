@@ -12,7 +12,9 @@ permissions:
 jobs:
   fedora-44:
     runs-on: ubuntu-24.04
-    container: fedora:44
+    container:
+      image: fedora:44
+      options: --init
     timeout-minutes: 60
     steps:
       - name: Install build and test dependencies

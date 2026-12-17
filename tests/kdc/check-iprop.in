@@ -246,42 +246,43 @@ ${kadmin} -l cpw -r --keepold host/foo@${R} || exit 1
 ${kadmin} -l cpw -r --keepold host/foo@${R} || exit 1
 ${kadmin} -l cpw -r --keepold host/foo@${R} || exit 1
 wait_for_slave 3
-slave_get host/foo@${R} | \
-    ${EGREP} Keytypes: | cut -d: -f2 | tr ' ' '
+# The iprop version counters can reach their expected values before the
+# last change is visible in the slave database, so poll for the result.
+slave_has_kvnos() {
+    slave_get host/foo@${R} 2>/dev/null | \
+        ${EGREP} Keytypes: | cut -d: -f2 | tr ' ' '
 ' | sed 's/^.*[[]\(.*\)[]].*$/\1/' | grep '[0-9]' | sort -nu | tr -d '
-' | ${EGREP} 1234 > /dev/null || exit 1
+' | ${EGREP} "^$1$" > /dev/null
+}
+wait_for "Slave sees rolled over host keys" slave_has_kvnos 1234
 
 echo "Delete 3DES keys"
 ${kadmin} -l del_enctype host/foo@${R} des3-cbc-sha1
 wait_for_slave
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/foo@${R} | \
-    ${EGREP} Keytypes: | cut -d: -f2 | tr ' ' '
-' | sed 's/^.*[[]\(.*\)[]].*$/\1/' | grep '[0-9]' | sort -nu | tr -d '
-' | ${EGREP} 1234 > /dev/null || exit 1
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/foo@${R} | \
-    ${EGREP} 'Keytypes:.*des3-cbc-sha1' > /dev/null && exit 1
+slave_has_no_des3() {
+    slave_get host/foo@${R} 2>/dev/null | \
+        ${EGREP} 'Keytypes:.*des3-cbc-sha1' > /dev/null && return 1
+    slave_has_kvnos 1234
+}
+wait_for "Slave sees 3DES keys deleted" slave_has_no_des3
 
 echo "Change policy host"
 ${kadmin} -l modify --policy=default host/foo@${R} || exit 1
 wait_for_slave
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/foo@${R} > /dev/null 2>/dev/null || exit 1
+slave_has() { slave_get "$@" > /dev/null 2>/dev/null; }
+slave_lacks() { ! slave_has "$@"; }
+wait_for "Slave sees host" slave_has host/foo@${R}
 
 echo "Rename host"
 ${kadmin} -l rename host/foo@${R} host/bar@${R} || exit 1
 wait_for_slave
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/foo@${R} > /dev/null 2>/dev/null && exit 1
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/bar@${R} > /dev/null || exit 1
+wait_for "Slave sees host renamed" slave_has host/bar@${R}
+wait_for "Slave no longer has old host name" slave_lacks host/foo@${R}
 
 echo "Delete host"
 ${kadmin} -l delete host/bar@${R} || exit 1
 wait_for_slave
-KRB5_CONFIG="${objdir}/krb5-slave.conf" \
-${kadmin} -l get host/bar@${R} > /dev/null 2>/dev/null && exit 1
+wait_for "Slave sees host deleted" slave_lacks host/bar@${R}
 
 # See note below in LMDB sanity checking
 echo "Re-add host"

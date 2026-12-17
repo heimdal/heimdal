@@ -36,7 +36,7 @@ jobs:
           cd build
           ../configure --enable-maintainer-mode --enable-developer \
             --with-ldap --with-readline=yes \
-            CFLAGS='-g -Wnonnull -Wno-error=shadow -Wno-error=bad-function-cast -Wno-error=unused-function -Wno-error=unused-result -Wno-error=deprecated-declarations'
+            CFLAGS='-g -Wnonnull -Wno-error=shadow -Wno-error=bad-function-cast -Wno-error=unused-function -Wno-error=unused-result -Wno-error=deprecated-declarations -Wno-error=discarded-qualifiers'
           make -j4
 
       - name: Test

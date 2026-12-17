@@ -1,0 +1,58 @@
+name: Fedora 44 Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  fedora-44:
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    timeout-minutes: 60
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          dnf install -y \
+            autoconf automake bison flex gcc gcc-c++ git libtool make \
+            pkgconf-pkg-config python3 perl perl-JSON \
+            openssl-devel libcom_err-devel libdb-devel libedit-devel \
+            libcap-ng-devel keyutils-libs-devel libmicrohttpd-devel \
+            ncurses-devel openldap-devel readline-devel sqlite-devel \
+            findutils hostname iproute procps-ng tar gzip which
+
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          openssl version
+          /bin/sh ./autogen.sh
+          mkdir build
+          cd build
+          ../configure --enable-maintainer-mode --enable-developer \
+            --with-ldap --with-readline=yes \
+            CFLAGS='-g -Wnonnull -Wno-error=shadow -Wno-error=bad-function-cast -Wno-error=unused-function -Wno-error=unused-result -Wno-error=deprecated-declarations'
+          make -j4
+
+      - name: Test
+        timeout-minutes: 40
+        run: make -C build check
+
+      - name: Failed test logs
+        if: failure()
+        run: |
+          if [ -d build ]; then
+            find build -name '*.trs' -type f -exec grep -l FAIL {} + |
+              while IFS= read -r trs; do
+                log="${trs%.trs}.log"
+                if [ -f "$log" ]; then
+                  echo "=== $log ==="
+                  cat "$log"
+                fi
+              done
+          fi

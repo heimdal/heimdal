@@ -17,12 +17,14 @@ jobs:
     steps:
       - name: Install build and test dependencies
         run: |
+          # Docker containers cannot access the host kernel keyring, so do not
+          # install keyutils-libs-devel (which enables the keyring tests).
           dnf install -y \
             autoconf automake bison flex gcc gcc-c++ git libtool make \
             pkgconf-pkg-config python3 perl perl-JSON \
             openssl openssl-devel openssl-devel-engine \
             libcom_err-devel libdb-devel libedit-devel \
-            libcap-ng-devel keyutils-libs-devel libmicrohttpd-devel \
+            libcap-ng-devel libmicrohttpd-devel \
             ncurses-devel openldap-devel readline-devel sqlite-devel \
             findutils hostname iproute procps-ng tar gzip texinfo which
 

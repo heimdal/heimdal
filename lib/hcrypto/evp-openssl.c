@@ -74,6 +74,7 @@
 
 /* Now it's safe to include OpenSSL headers */
 #include <openssl/evp.h>
+#include <openssl/err.h>
 
 #if OPENSSL_VERSION_NUMBER < 0x10100000L || defined(LIBRESSL_VERSION_NUMBER)
 #define EVP_MD_CTX_new EVP_MD_CTX_create
@@ -206,6 +207,50 @@ cipher_ctrl(hc_EVP_CIPHER_CTX *ctx, int type, int arg, void *ptr)
 }
 
 
+/*
+ * In OpenSSL 3.x and up, algorithms implemented by the legacy provider
+ * (RC2, RC4, DES, MD4, ...) can be found by NID but cannot be
+ * initialized unless that provider has been loaded.  Probe each
+ * algorithm once so that unusable ones can be treated as unavailable,
+ * which lets the caller fall back to hcrypto's own implementation (or
+ * report the algorithm as unsupported).
+ *
+ * The probe result is memoized along with the rest of the wrapper, so
+ * it is made once per process.  A provider loaded afterwards will not
+ * be noticed.  The OpenSSL error queue is restored so that failed
+ * probes do not leave stale errors for later ERR_get_error() callers.
+ */
+#if defined(OPENSSL_VERSION_NUMBER) && OPENSSL_VERSION_NUMBER >= 0x30000000L && \
+    !defined(LIBRESSL_VERSION_NUMBER)
+#define OSSL_PROBE_PROVIDERS 1
+
+static int
+ossl_cipher_usable(const EVP_CIPHER *c)
+{
+    EVP_CIPHER_CTX *probe = EVP_CIPHER_CTX_new();
+    int ok;
+
+    ERR_set_mark();
+    ok = probe != NULL && EVP_CipherInit_ex(probe, c, NULL, NULL, NULL, 1);
+    ERR_pop_to_mark();
+    EVP_CIPHER_CTX_free(probe);
+    return ok;
+}
+
+static int
+ossl_md_usable(const EVP_MD *md)
+{
+    EVP_MD_CTX *probe = EVP_MD_CTX_new();
+    int ok;
+
+    ERR_set_mark();
+    ok = probe != NULL && EVP_DigestInit_ex(probe, md, NULL);
+    ERR_pop_to_mark();
+    EVP_MD_CTX_free(probe);
+    return ok;
+}
+#endif
+
 static void
 get_EVP_CIPHER_once_cb(void *d)
 {
@@ -221,6 +266,10 @@ get_EVP_CIPHER_once_cb(void *d)
      * time (e.g., updates, LD_LIBRARY_PATH/LD_PRELOAD).
      */
     ossl_evp = EVP_get_cipherbynid(arg->nid);
+#ifdef OSSL_PROBE_PROVIDERS
+    if (ossl_evp != NULL && !ossl_cipher_usable(ossl_evp))
+        ossl_evp = NULL;
+#endif
     if (ossl_evp == NULL) {
         (void) memset(hc_evp, 0, sizeof(*hc_evp));
 #if HCRYPTO_FALLBACK
@@ -363,7 +412,12 @@ get_EVP_MD_once_cb(void *d)
     hc_EVP_MD *hc_evp;
 
     hc_evp = arg->hc_memoize;
-    *arg->ossl_memoizep = ossl_evp = EVP_get_digestbynid(arg->nid);
+    ossl_evp = EVP_get_digestbynid(arg->nid);
+#ifdef OSSL_PROBE_PROVIDERS
+    if (ossl_evp != NULL && !ossl_md_usable(ossl_evp))
+        ossl_evp = NULL;
+#endif
+    *arg->ossl_memoizep = ossl_evp;
 
     if (ossl_evp == NULL) {
         (void) memset(hc_evp, 0, sizeof(*hc_evp));

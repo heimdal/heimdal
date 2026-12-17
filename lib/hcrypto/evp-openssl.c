@@ -156,9 +156,16 @@ cipher_do_cipher(hc_EVP_CIPHER_CTX *ctx, unsigned char *out,
                  const unsigned char *in, unsigned int len)
 {
     struct ossl_cipher_ctx *ossl_ctx = ctx->cipher_data;
+    int ret;
 
     assert(ossl_ctx != NULL);
-    return EVP_Cipher(ossl_ctx->ossl_cipher_ctx, out, in, len);
+    ret = EVP_Cipher(ossl_ctx->ossl_cipher_ctx, out, in, len);
+    /*
+     * OpenSSL 1.1.x returns 1 on success, but OpenSSL 3.x returns the
+     * number of bytes processed (or <= 0 on failure).  hcrypto's
+     * do_cipher callbacks return 1 on success.
+     */
+    return len == 0 ? ret >= 0 : ret > 0;
 }
 
 static int

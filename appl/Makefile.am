@@ -18,7 +18,6 @@ SUBDIRS = 					\
 	  gssmask				\
 	  su					\
 	  test					\
-	  kf					\
 	  $(dir_dce)
 
 EXTRA_DIST = NTMakefile

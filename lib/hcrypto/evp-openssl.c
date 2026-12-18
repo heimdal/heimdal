@@ -74,10 +74,29 @@
 
 /* Now it's safe to include OpenSSL headers */
 #include <openssl/evp.h>
+#include <openssl/err.h>
 
 #if OPENSSL_VERSION_NUMBER < 0x10100000L || defined(LIBRESSL_VERSION_NUMBER)
 #define EVP_MD_CTX_new EVP_MD_CTX_create
 #define EVP_MD_CTX_free EVP_MD_CTX_destroy
+#endif
+
+#if defined(HAVE_OPENSSL_FIPS_H) || defined(HAVE_OPENSSL_FIPS_MODE_SET_API)
+int _heim_openssl_fips_enabled(void);
+int
+_heim_openssl_fips_enabled(void)
+{
+    static int fips_enabled_res = -1;
+
+    if (fips_enabled_res != -1)
+        return fips_enabled_res;
+
+#ifdef HAVE_OPENSSL_30
+    return fips_enabled_res = !!EVP_default_properties_is_fips_enabled(NULL);
+#else
+    return fips_enabled_res = !!FIPS_mode();
+#endif
+}
 #endif
 
 /* A HEIM_BASE_ONCE argument struct for per-EVP one-time initialization */
@@ -158,7 +177,7 @@ cipher_do_cipher(hc_EVP_CIPHER_CTX *ctx, unsigned char *out,
     struct ossl_cipher_ctx *ossl_ctx = ctx->cipher_data;
 
     assert(ossl_ctx != NULL);
-    return EVP_Cipher(ossl_ctx->ossl_cipher_ctx, out, in, len);
+    return EVP_Cipher(ossl_ctx->ossl_cipher_ctx, out, in, len) == 0 ? 0 : 1;
 }
 
 static int
@@ -188,6 +207,50 @@ cipher_ctrl(hc_EVP_CIPHER_CTX *ctx, int type, int arg, void *ptr)
 }
 
 
+/*
+ * In OpenSSL 3.x and up, algorithms implemented by the legacy provider
+ * (RC2, RC4, DES, MD4, ...) can be found by NID but cannot be
+ * initialized unless that provider has been loaded.  Probe each
+ * algorithm once so that unusable ones can be treated as unavailable,
+ * which lets the caller fall back to hcrypto's own implementation (or
+ * report the algorithm as unsupported).
+ *
+ * The probe result is memoized along with the rest of the wrapper, so
+ * it is made once per process.  A provider loaded afterwards will not
+ * be noticed.  The OpenSSL error queue is restored so that failed
+ * probes do not leave stale errors for later ERR_get_error() callers.
+ */
+#if defined(OPENSSL_VERSION_NUMBER) && OPENSSL_VERSION_NUMBER >= 0x30000000L && \
+    !defined(LIBRESSL_VERSION_NUMBER)
+#define OSSL_PROBE_PROVIDERS 1
+
+static int
+ossl_cipher_usable(const EVP_CIPHER *c)
+{
+    EVP_CIPHER_CTX *probe = EVP_CIPHER_CTX_new();
+    int ok;
+
+    ERR_set_mark();
+    ok = probe != NULL && EVP_CipherInit_ex(probe, c, NULL, NULL, NULL, 1);
+    ERR_pop_to_mark();
+    EVP_CIPHER_CTX_free(probe);
+    return ok;
+}
+
+static int
+ossl_md_usable(const EVP_MD *md)
+{
+    EVP_MD_CTX *probe = EVP_MD_CTX_new();
+    int ok;
+
+    ERR_set_mark();
+    ok = probe != NULL && EVP_DigestInit_ex(probe, md, NULL);
+    ERR_pop_to_mark();
+    EVP_MD_CTX_free(probe);
+    return ok;
+}
+#endif
+
 static void
 get_EVP_CIPHER_once_cb(void *d)
 {
@@ -203,6 +266,10 @@ get_EVP_CIPHER_once_cb(void *d)
      * time (e.g., updates, LD_LIBRARY_PATH/LD_PRELOAD).
      */
     ossl_evp = EVP_get_cipherbynid(arg->nid);
+#ifdef OSSL_PROBE_PROVIDERS
+    if (ossl_evp != NULL && !ossl_cipher_usable(ossl_evp))
+        ossl_evp = NULL;
+#endif
     if (ossl_evp == NULL) {
         (void) memset(hc_evp, 0, sizeof(*hc_evp));
 #if HCRYPTO_FALLBACK
@@ -345,7 +412,12 @@ get_EVP_MD_once_cb(void *d)
     hc_EVP_MD *hc_evp;
 
     hc_evp = arg->hc_memoize;
-    *arg->ossl_memoizep = ossl_evp = EVP_get_digestbynid(arg->nid);
+    ossl_evp = EVP_get_digestbynid(arg->nid);
+#ifdef OSSL_PROBE_PROVIDERS
+    if (ossl_evp != NULL && !ossl_md_usable(ossl_evp))
+        ossl_evp = NULL;
+#endif
+    *arg->ossl_memoizep = ossl_evp;
 
     if (ossl_evp == NULL) {
         (void) memset(hc_evp, 0, sizeof(*hc_evp));
@@ -438,7 +510,9 @@ OSSL_CIPHER_ALGORITHM(des_ede3_cbc, hc_EVP_CIPH_CBC_MODE)
  *
  * @ingroup hcrypto_evp
  */
+#ifndef HAVE_OPENSSL_30
 OSSL_CIPHER_ALGORITHM(des_cbc, hc_EVP_CIPH_CBC_MODE)
+#endif
 
 /**
  * The AES-128 cipher type (OpenSSL provider)
@@ -494,6 +568,7 @@ OSSL_CIPHER_ALGORITHM(aes_192_cfb8, hc_EVP_CIPH_CFB8_MODE)
  */
 OSSL_CIPHER_ALGORITHM(aes_256_cfb8, hc_EVP_CIPH_CFB8_MODE)
 
+#ifndef HAVE_OPENSSL_30
 /*
  * RC2 is only needed for tests of PKCS#12 support, which currently uses
  * the RC2 PBE.  So no RC2 -> tests fail.
@@ -530,6 +605,7 @@ OSSL_CIPHER_ALGORITHM(rc2_40_cbc,
 OSSL_CIPHER_ALGORITHM(rc2_64_cbc,
                       hc_EVP_CIPH_CBC_MODE |
                       hc_EVP_CIPH_VARIABLE_LENGTH)
+#endif
 
 /**
  * The Camellia-128 cipher type - OpenSSL
@@ -558,6 +634,7 @@ OSSL_CIPHER_ALGORITHM(camellia_192_cbc, hc_EVP_CIPH_CBC_MODE)
  */
 OSSL_CIPHER_ALGORITHM(camellia_256_cbc, hc_EVP_CIPH_CBC_MODE)
 
+#ifndef HAVE_OPENSSL_30
 /**
  * The RC4 cipher type (OpenSSL provider)
  *
@@ -588,6 +665,7 @@ OSSL_CIPHER_ALGORITHM(rc4_40,
  * @ingroup hcrypto_evp
  */
 OSSL_MD_ALGORITHM(md4)
+#endif
 
 /**
  * The MD5 hash algorithm (OpenSSL provider)

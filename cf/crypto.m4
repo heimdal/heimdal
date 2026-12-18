@@ -134,6 +134,23 @@ if test "$with_openssl" != "no"; then
         LDFLAGS="${saved_LDFLAGS}"
 fi
 
+if test "$openssl" = "yes"; then
+    AC_CHECK_LIB([crypto],
+                 [OSSL_EC_curve_nid2name],
+                 [AC_DEFINE_UNQUOTED([HAVE_OPENSSL_30], 1,
+                                     [whether OpenSSL is 3.0 or higher])]
+                 )
+    AC_CHECK_HEADERS([openssl/fips.h],
+                     [AC_DEFINE_UNQUOTED([HAVE_OPENSSL_FIPS_H], 1,
+                                         [whether openssl/fips.h is available])]
+                     )
+    AC_CHECK_LIB([crypto],
+                 [FIPS_mode_set],
+                 [AC_DEFINE_UNQUOTED([HAVE_OPENSSL_FIPS_MODE_SET_API], 1,
+                                     [whether FIPS_mode_set API is available])]
+                 )
+fi
+
 LIB_hcrypto='$(top_builddir)/lib/hcrypto/libhcrypto.la'
 LIB_hcrypto_a='$(top_builddir)/lib/hcrypto/.libs/libhcrypto.a'
 LIB_hcrypto_so='$(top_builddir)/lib/hcrypto/.libs/libhcrypto.so'
@@ -156,6 +173,38 @@ if test "$openssl" = "yes"; then
   AC_DEFINE([HAVE_HCRYPTO_W_OPENSSL], 1, [define to use openssl's libcrypto as the default backend for libhcrypto])
 fi
 AM_CONDITIONAL(HAVE_HCRYPTO_W_OPENSSL, test "$openssl" = yes)dnl
+
+dnl OpenSSL 3.x does not load the "legacy" provider (RC4, RC2, MD4, DES)
+dnl by default.  If it is available, have the test suite enable it via
+dnl OPENSSL_CONF.  Not done when cross compiling.
+openssl_legacy_provider=no
+if test "$openssl" = "yes"; then
+        AC_MSG_CHECKING([whether the tests need the OpenSSL legacy provider])
+        saved_CFLAGS="${CFLAGS}"
+        saved_LDFLAGS="${LDFLAGS}"
+        saved_LIBS="${LIBS}"
+        CFLAGS="${INCLUDE_openssl_crypto} ${CFLAGS}"
+        LDFLAGS="${LDFLAGS}"
+        LIBS="${LIB_openssl_crypto} ${LIBS}"
+        AC_RUN_IFELSE([AC_LANG_PROGRAM([[
+#include <openssl/opensslv.h>
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L && !defined(LIBRESSL_VERSION_NUMBER)
+#include <openssl/provider.h>
+#endif
+]], [[
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L && !defined(LIBRESSL_VERSION_NUMBER)
+    return OSSL_PROVIDER_load(NULL, "legacy") == NULL;
+#else
+    return 1;
+#endif
+]])],
+                [openssl_legacy_provider=yes], [], [])
+        CFLAGS="${saved_CFLAGS}"
+        LDFLAGS="${saved_LDFLAGS}"
+        LIBS="${saved_LIBS}"
+        AC_MSG_RESULT([$openssl_legacy_provider])
+fi
+AM_CONDITIONAL(OPENSSL_LEGACY_PROVIDER, test "$openssl_legacy_provider" = yes)dnl
 
 AC_SUBST(INCLUDE_openssl_crypto)
 AC_SUBST(LIB_openssl_crypto)

@@ -70,6 +70,7 @@ struct kdc_request_desc {
     /* PA methods can affect both the reply key and the session key (pkinit) */
     krb5_enctype sessionetype;
     krb5_keyblock reply_key;
+    krb5_keyblock strengthen_key;
     krb5_keyblock session_key;
 
     const char *e_text;

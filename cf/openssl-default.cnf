@@ -1,0 +1,16 @@
+# OpenSSL 3.x configuration that loads only the "default" provider.
+#
+# Used by the hcrypto tests to exercise the code path taken when the
+# legacy provider (RC2, RC4, DES, MD4) is unavailable: hcrypto must
+# fall back to its own implementations of those algorithms.  See also
+# openssl-legacy.cnf.
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+
+[default_sect]
+activate = 1

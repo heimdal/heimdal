@@ -40,7 +40,7 @@ gss_verify_mic(OM_uint32 *minor_status,
 
 	if (qop_state)
 	    *qop_state = 0;
-	if (ctx == NULL) {
+	if (ctx == NULL || ctx->gc_mech == NULL || ctx->gc_ctx == NULL) {
 	    *minor_status = 0;
 	    return GSS_S_NO_CONTEXT;
 	}

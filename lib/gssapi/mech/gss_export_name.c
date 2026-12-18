@@ -51,6 +51,10 @@ gss_export_name(OM_uint32 *minor_status,
 	struct _gss_mechanism_name *mn;
 
 	_mg_buffer_zero(exported_name);
+	if (name == NULL) {
+		*minor_status = 0;
+		return (GSS_S_BAD_NAME);
+	}
 
 	/*
 	 * If this name already has any attached MNs, export the first

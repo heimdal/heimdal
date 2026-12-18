@@ -101,7 +101,7 @@ kcm_access(krb5_context context,
     }
 
     /* start out with "other" mask */
-    mask = S_IROTH|S_IWOTH;
+    mask = read_p ? S_IROTH : S_IWOTH;
 
     /* root can do anything */
     if (CLIENT_IS_ROOT(client)) {
@@ -181,6 +181,9 @@ kcm_chown(krb5_context context,
 
     /* System cache owner can only be set at startup */
     if (ccache->flags & KCM_FLAGS_OWNER_IS_SYSTEM)
+	return KRB5_FCC_PERM;
+
+    if (!CLIENT_IS_ROOT(client))
 	return KRB5_FCC_PERM;
 
     if (ccache->uid != client->uid)

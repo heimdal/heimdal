@@ -94,8 +94,6 @@ asn1_*.[cx]
 /appl/dbutils/bsearch
 /appl/gssmask/gssmaestro
 /appl/gssmask/gssmask
-/appl/kf/kf
-/appl/kf/kfd
 /appl/otp/otp
 /appl/otp/otpprint
 /appl/su/su

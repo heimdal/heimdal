@@ -2,7 +2,7 @@ dnl Process this file with autoconf to produce a configure script.
 AC_REVISION($Revision$)
 AC_PREREQ(2.62)
 test -z "$CFLAGS" && CFLAGS="-g"
-AC_INIT([Heimdal],[7.8.1],[https://github.com/heimdal/heimdal/issues])
+AC_INIT([Heimdal],[7.9.0],[https://github.com/heimdal/heimdal/issues])
 AC_CONFIG_SRCDIR([kuser/kinit.c])
 AC_CONFIG_HEADERS(include/config.h)
 AC_CONFIG_MACRO_DIR([cf])
@@ -122,7 +122,7 @@ rk_TEST_PACKAGE(openldap,
 #include <ldap.h>],
 [-lldap -llber],,,OPENLDAP)
 
-AC_ARG_ENABLE(hdb-openldap-module, 
+AC_ARG_ENABLE(hdb-openldap-module,
 	AS_HELP_STRING([--enable-hdb-openldap-module],
 		[if you want support to build openldap hdb as shared object]))
 if test "$enable_hdb_openldap_module" = yes -a "$with_openldap" = yes; then
@@ -134,7 +134,7 @@ dnl
 dnl Optional modules, pk-init, digest, kx509
 dnl
 
-AC_ARG_ENABLE(pk-init, 
+AC_ARG_ENABLE(pk-init,
 	AS_HELP_STRING([--disable-pk-init],
 		[if you want disable to PK-INIT support]))
 if test "$enable_pk_init" != no ;then
@@ -142,14 +142,14 @@ if test "$enable_pk_init" != no ;then
 fi
 AM_CONDITIONAL(PKINIT, test "$enable_pk_init" != no)
 
-AC_ARG_ENABLE(digest, 
+AC_ARG_ENABLE(digest,
 	AS_HELP_STRING([--disable-digest],
 		[if you want disable to DIGEST support]))
 if test "$enable_digest" != no ;then
 	AC_DEFINE([DIGEST], 1, [Define to enable DIGEST.])
 fi
 
-AC_ARG_ENABLE(kx509, 
+AC_ARG_ENABLE(kx509,
 	AS_HELP_STRING([--disable-kx509],
 		[if you want disable to kx509 support]))
 if test "$enable_kx509" != no ;then
@@ -191,7 +191,7 @@ AM_CONDITIONAL(SQLITE3,  test "X$with_sqlite3" = Xyes)
 
 AC_DEFINE(HAVE_SQLITE3, 1, [Define if you want support for sqlite in Heimdal.])
 
-AC_ARG_ENABLE(sqlite-cache, 
+AC_ARG_ENABLE(sqlite-cache,
 	AS_HELP_STRING([--disable-sqlite-cache],[if you want support for cache in sqlite]))
 if test "$enable_sqlite_cache" != no; then
     AC_DEFINE(HAVE_SCC, 1, [Define if you want support for cache in sqlite.])
@@ -205,7 +205,7 @@ rk_TEST_PACKAGE(libintl,
 [-lintl],,,LIBINTL)
 
 dnl path where the hdb directory is stored
-AC_ARG_WITH([hdbdir], 
+AC_ARG_WITH([hdbdir],
 	[AS_HELP_STRING([--with-hdbdir],[Default location for KDC database @<:@default=/var/heimdal@:>@])],
 	[],
 	[with_hdbdir=/var/heimdal])
@@ -226,7 +226,7 @@ KRB_CRYPTO
 
 KRB_PTHREADS
 
-AC_ARG_ENABLE(dce, 
+AC_ARG_ENABLE(dce,
 	AS_HELP_STRING([--enable-dce],[if you want support for DCE/DFS PAG's]))
 if test "$enable_dce" = yes; then
     AC_DEFINE(DCE, 1, [Define if you want support for DCE/DFS PAG's.])
@@ -445,8 +445,14 @@ AC_FIND_FUNC_NO_LIBS(logout, util,[
 #endif
 ],[0])
 AC_FIND_FUNC_NO_LIBS(openpty, util,[
+#ifdef HAVE_PTY_H
+#include <pty.h>
+#endif
 #ifdef HAVE_UTIL_H
 #include <util.h>
+#endif
+#ifdef HAVE_LIBUTIL_H
+#include <libutil.h>
 #endif
 ],[0,0,0,0,0])
 
@@ -544,7 +550,7 @@ AC_CHECK_FUNCS(getudbnam setlim)
 
 dnl AC_KRB_FUNC_GETCWD_BROKEN
 
-AC_CHECK_TYPES([int8_t, int16_t, int32_t, int64_t, 
+AC_CHECK_TYPES([int8_t, int16_t, int32_t, int64_t,
 	u_int8_t, u_int16_t, u_int32_t, u_int64_t,
 	uint8_t, uint16_t, uint32_t, uint64_t],,,[
 #ifdef HAVE_INTTYPES_H
@@ -633,7 +639,6 @@ AC_CONFIG_FILES(Makefile 		\
 	appl/otp/Makefile		\
 	appl/su/Makefile		\
 	appl/test/Makefile		\
-	appl/kf/Makefile		\
 	appl/dceutils/Makefile		\
 	tests/Makefile			\
 	tests/bin/Makefile		\

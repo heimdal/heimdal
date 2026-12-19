@@ -86,6 +86,8 @@
 .Op Fl A | Fl Fl no-addresses
 .Op Fl n | Fl Fl anonymous
 .Op Fl Fl enterprise
+.Op Fl Fl pk-anon-fast-armor | Fl Fl no-pk-anon-fast-armor
+.Op Fl Fl fast-armor-cache= Ns Ar cachename
 .Op Fl Fl version
 .Op Fl Fl help
 .Op Ar principal Op Ar command
@@ -240,6 +242,25 @@ An example of an enterprise name is
 and this option is usually used with canonicalize so that the
 principal returned from the KDC will typically be the real principal
 name.
+.It Fl Fl pk-anon-fast-armor
+Require the use of an unauthenticated anonymous PKINIT ticket as RFC 6113
+FAST armor, and fail if one cannot be obtained.
+.It Fl Fl no-pk-anon-fast-armor
+Do not use anonymous PKINIT FAST armor.
+.Pp
+Without either option, the
+.Li fast_anon_pkinit_armor
+setting in
+.Xr krb5.conf 5
+applies, which defaults to trying anonymous PKINIT FAST armor and
+proceeding without FAST if that fails.
+Anonymous PKINIT armor is not used with
+.Fl Fl anonymous
+or with PKINIT.
+.It Fl Fl fast-armor-cache= Ns Ar cachename
+Use the ticket in the given credentials cache as FAST armor.
+This cannot be combined with
+.Fl Fl pk-anon-fast-armor .
 .It Fl Fl gss-mech
 Enable GSS-API pre-authentication using the specified mechanism OID. Unless
 .Ar gss-name

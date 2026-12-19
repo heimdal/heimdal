@@ -2811,6 +2811,60 @@ capture_lkdc_domain(krb5_context context,
     return 0;
 }
 
+/*
+ * Apply the configured default for anonymous PKINIT FAST armor:
+ *
+ *  [realms] REALM = { fast_anon_pkinit_armor = ... }
+ *  [libdefaults] fast_anon_pkinit_armor = ...
+ *
+ * where the value is one of (case-insensitively):
+ *
+ *  - "optimistic" (the default): try anon PKINIT armor, but fall back to
+ *    no FAST if it doesn't work
+ *  - "required", "yes", or "true": anon PKINIT armor is required
+ *  - "no" or "false": do not use anon PKINIT armor by default
+ *
+ * Unrecognized values are treated as the default.
+ *
+ * This does not apply to anonymous requests (which is how the armor TGT
+ * itself is acquired) nor to PKINIT, which already protects the reply
+ * key with a key exchange.  Callers can still override the default with
+ * krb5_init_creds_set_fast_anon_pkinit(),
+ * _krb5_init_creds_set_fast_anon_pkinit_disabled(), or
+ * krb5_init_creds_set_fast_ccache().
+ */
+static void
+set_default_fast_anon_pkinit_armor(krb5_context context,
+                                   krb5_init_creds_context ctx)
+{
+    const char *realm = ctx->cred.client->realm;
+    const char *s;
+
+    if (ctx->flags.request_anonymous || ctx->pk_init_ctx)
+        return;
+
+    s = krb5_config_get_string(context, NULL, "realms", realm,
+                               "fast_anon_pkinit_armor", NULL);
+    if (s == NULL)
+        s = krb5_config_get_string(context, NULL, "libdefaults",
+                                   "fast_anon_pkinit_armor", NULL);
+
+    if (s == NULL || strcasecmp(s, "optimistic") == 0) {
+        (void) _krb5_init_creds_set_fast_anon_pkinit_optimistic(context, ctx);
+    } else if (strcasecmp(s, "required") == 0 ||
+               strcasecmp(s, "yes") == 0 ||
+               strcasecmp(s, "true") == 0) {
+        (void) krb5_init_creds_set_fast_anon_pkinit(context, ctx);
+    } else if (strcasecmp(s, "no") == 0 ||
+               strcasecmp(s, "false") == 0) {
+        return;
+    } else {
+        _krb5_debug(context, 1, "Unrecognized fast_anon_pkinit_armor value "
+                    "\"%s\"; using \"optimistic\"", s);
+        (void) _krb5_init_creds_set_fast_anon_pkinit_optimistic(context, ctx);
+    }
+}
+
 /**
  * Start a new context to get a new initial credential.
  *
@@ -2878,6 +2932,8 @@ krb5_init_creds_init(krb5_context context,
     ctx->runflags.allow_enc_pa_rep = 1;
 
     ctx->fast_state.flags |= KRB5_FAST_AS_REQ;
+
+    set_default_fast_anon_pkinit_armor(context, ctx);
 
     *rctx = ctx;
 
@@ -3196,6 +3252,9 @@ krb5_init_creds_set_fast_ccache(krb5_context context,
 				krb5_ccache fast_ccache)
 {
     ctx->fast_state.armor_ccache = fast_ccache;
+    /* Explicit ccache armor overrides any anon PKINIT armor default */
+    ctx->fast_state.flags &= ~KRB5_FAST_ANON_PKINIT_ARMOR;
+    ctx->fast_state.flags &= ~KRB5_FAST_OPTIMISTIC;
     ctx->fast_state.flags |= KRB5_FAST_REQUIRED;
     ctx->fast_state.flags |= KRB5_FAST_KDC_VERIFIED;
     return 0;
@@ -3263,6 +3322,8 @@ krb5_init_creds_set_fast_anon_pkinit(krb5_context context,
     if (ctx->fast_state.armor_ccache)
 	return EINVAL;
 
+    /* This may be overriding an optimistic default */
+    ctx->fast_state.flags &= ~KRB5_FAST_OPTIMISTIC;
     ctx->fast_state.flags |= KRB5_FAST_REQUIRED;
     ctx->fast_state.flags |= KRB5_FAST_ANON_PKINIT_ARMOR;
     return 0;
@@ -3278,6 +3339,28 @@ _krb5_init_creds_set_fast_anon_pkinit_optimistic(krb5_context context,
     ctx->fast_state.flags |= KRB5_FAST_REQUIRED;
     ctx->fast_state.flags |= KRB5_FAST_ANON_PKINIT_ARMOR;
     ctx->fast_state.flags |= KRB5_FAST_OPTIMISTIC;
+    return 0;
+}
+
+/*
+ * Turn off anonymous PKINIT FAST armor, undoing the
+ * [libdefaults] fast_anon_pkinit_armor default (or an earlier call to
+ * krb5_init_creds_set_fast_anon_pkinit() or
+ * _krb5_init_creds_set_fast_anon_pkinit_optimistic()).
+ *
+ * This has no effect on ccache armor set with
+ * krb5_init_creds_set_fast_ccache().
+ */
+KRB5_LIB_FUNCTION krb5_error_code KRB5_LIB_CALL
+_krb5_init_creds_set_fast_anon_pkinit_disabled(krb5_context context,
+                                               krb5_init_creds_context ctx)
+{
+    if (ctx->fast_state.armor_ccache)
+	return 0;
+
+    ctx->fast_state.flags &= ~KRB5_FAST_ANON_PKINIT_ARMOR;
+    ctx->fast_state.flags &= ~KRB5_FAST_OPTIMISTIC;
+    ctx->fast_state.flags &= ~KRB5_FAST_REQUIRED;
     return 0;
 }
 

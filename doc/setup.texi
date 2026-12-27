@@ -345,8 +345,12 @@ deemed to exist if they can pre-authenticate using a method that
 yields an authenticated principal name, and if the client principal
 does not already exist.
 
-To lock out or disable a specific synthetic client principal, create
-it in the database with the desired attributes.
+Care must be taken when revoking access to a client principal when
+synthetic client principals are enabled: the principal to revoke must
+have an HDB entry, and the HDB principal entry must be marked
+disabled.  This is true even for principals that use passswords rather
+than PKINIT: do not delete their HDB entries to revoke access, but
+instead lock them.
 
 To avoid needing database entries for host-based service principals,
 create virtual host-based service principal namespaces using the

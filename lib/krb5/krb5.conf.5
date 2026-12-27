@@ -1034,6 +1034,10 @@ If enabled then the KDC will issue tickets for clients that don't
 exist in the HDB provided that they use PKINIT, that PKINIT is
 enabled, and that the client's have certificates with PKINIT
 subject alternative names (SANs).
+Note that to revoke access one must ensure that the HDB contains
+an entry for the principal to revoke, and that that entry is
+marked disabled \(em this is true regardless of what kind of
+initial credentials the client uses to authenticate to the KDC.
 .It Li synthetic_clients_max_life = Va TIME
 Maximum ticket lifetime for synthetic clients.
 Default: 5 minutes.

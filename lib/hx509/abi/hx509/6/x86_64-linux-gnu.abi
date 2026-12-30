@@ -2080,7 +2080,7 @@
         <var-decl name='sigalg' type-id='type-id-166' visibility='default' filepath='ca.c' line='66' column='1'/>
       </data-member>
     </class-decl>
-    <class-decl name='hx509_context_data' is-struct='yes' visibility='default' size-in-bits='640' filepath='hx_locl.h' line='245' column='1' hash='1aef63992f94c33c' id='type-id-198'>
+    <class-decl name='hx509_context_data' is-struct='yes' visibility='default' size-in-bits='704' filepath='hx_locl.h' line='245' column='1' hash='73f324319ae7d935' id='type-id-198'>
       <data-member access='public' layout-offset-in-bits='0'>
         <var-decl name='ks_ops' type-id='type-id-199' visibility='default' filepath='hx_locl.h' line='246' column='1'/>
       </data-member>
@@ -2093,26 +2093,32 @@
       <data-member access='public' layout-offset-in-bits='128'>
         <var-decl name='ocsp_time_diff' type-id='type-id-29' visibility='default' filepath='hx_locl.h' line='250' column='1'/>
       </data-member>
+      <data-member access='public' layout-offset-in-bits='160'>
+        <var-decl name='allowed_weak_keys' type-id='type-id-40' visibility='default' filepath='hx_locl.h' line='252' column='1'/>
+      </data-member>
       <data-member access='public' layout-offset-in-bits='192'>
-        <var-decl name='error' type-id='type-id-200' visibility='default' filepath='hx_locl.h' line='252' column='1'/>
+        <var-decl name='rsa_min_bits' type-id='type-id-40' visibility='default' filepath='hx_locl.h' line='253' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='256'>
-        <var-decl name='et_list' type-id='type-id-201' visibility='default' filepath='hx_locl.h' line='253' column='1'/>
+        <var-decl name='error' type-id='type-id-200' visibility='default' filepath='hx_locl.h' line='255' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='320'>
-        <var-decl name='querystat' type-id='type-id-179' visibility='default' filepath='hx_locl.h' line='254' column='1'/>
+        <var-decl name='et_list' type-id='type-id-201' visibility='default' filepath='hx_locl.h' line='256' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='384'>
-        <var-decl name='default_trust_anchors' type-id='type-id-202' visibility='default' filepath='hx_locl.h' line='255' column='1'/>
+        <var-decl name='querystat' type-id='type-id-179' visibility='default' filepath='hx_locl.h' line='257' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='448'>
-        <var-decl name='hcontext' type-id='type-id-203' visibility='default' filepath='hx_locl.h' line='256' column='1'/>
+        <var-decl name='default_trust_anchors' type-id='type-id-202' visibility='default' filepath='hx_locl.h' line='258' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='512'>
-        <var-decl name='cf' type-id='type-id-204' visibility='default' filepath='hx_locl.h' line='257' column='1'/>
+        <var-decl name='hcontext' type-id='type-id-203' visibility='default' filepath='hx_locl.h' line='259' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='576'>
-        <var-decl name='ossl' type-id='type-id-205' visibility='default' filepath='hx_locl.h' line='258' column='1'/>
+        <var-decl name='cf' type-id='type-id-204' visibility='default' filepath='hx_locl.h' line='260' column='1'/>
+      </data-member>
+      <data-member access='public' layout-offset-in-bits='640'>
+        <var-decl name='ossl' type-id='type-id-205' visibility='default' filepath='hx_locl.h' line='261' column='1'/>
       </data-member>
     </class-decl>
     <class-decl name='hx509_context_ossl_data' is-struct='yes' visibility='default' size-in-bits='1344' filepath='hx_locl.h' line='218' column='1' hash='fc7926bb153e8afd' id='type-id-206'>

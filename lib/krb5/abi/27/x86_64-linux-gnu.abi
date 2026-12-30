@@ -2938,7 +2938,7 @@
     <class-decl name='evp_mac_st' is-struct='yes' visibility='default' is-declaration-only='yes' id='type-id-291'/>
     <class-decl name='evp_md_st' is-struct='yes' visibility='default' is-declaration-only='yes' id='type-id-292'/>
     <class-decl name='heim_context_s' is-struct='yes' visibility='default' is-declaration-only='yes' id='type-id-288'/>
-    <class-decl name='hx509_context_data' is-struct='yes' visibility='default' size-in-bits='640' filepath='hx_locl.h' line='245' column='1' hash='3af09ab4a03d79cd' id='type-id-241'>
+    <class-decl name='hx509_context_data' is-struct='yes' visibility='default' size-in-bits='704' filepath='hx_locl.h' line='245' column='1' hash='74994148a0b9212c' id='type-id-241'>
       <data-member access='public' layout-offset-in-bits='0'>
         <var-decl name='ks_ops' type-id='type-id-293' visibility='default' filepath='hx_locl.h' line='246' column='1'/>
       </data-member>
@@ -2951,26 +2951,32 @@
       <data-member access='public' layout-offset-in-bits='128'>
         <var-decl name='ocsp_time_diff' type-id='type-id-3' visibility='default' filepath='hx_locl.h' line='250' column='1'/>
       </data-member>
+      <data-member access='public' layout-offset-in-bits='160'>
+        <var-decl name='allowed_weak_keys' type-id='type-id-28' visibility='default' filepath='hx_locl.h' line='252' column='1'/>
+      </data-member>
       <data-member access='public' layout-offset-in-bits='192'>
-        <var-decl name='error' type-id='type-id-294' visibility='default' filepath='hx_locl.h' line='252' column='1'/>
+        <var-decl name='rsa_min_bits' type-id='type-id-28' visibility='default' filepath='hx_locl.h' line='253' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='256'>
-        <var-decl name='et_list' type-id='type-id-295' visibility='default' filepath='hx_locl.h' line='253' column='1'/>
+        <var-decl name='error' type-id='type-id-294' visibility='default' filepath='hx_locl.h' line='255' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='320'>
-        <var-decl name='querystat' type-id='type-id-16' visibility='default' filepath='hx_locl.h' line='254' column='1'/>
+        <var-decl name='et_list' type-id='type-id-295' visibility='default' filepath='hx_locl.h' line='256' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='384'>
-        <var-decl name='default_trust_anchors' type-id='type-id-296' visibility='default' filepath='hx_locl.h' line='255' column='1'/>
+        <var-decl name='querystat' type-id='type-id-16' visibility='default' filepath='hx_locl.h' line='257' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='448'>
-        <var-decl name='hcontext' type-id='type-id-297' visibility='default' filepath='hx_locl.h' line='256' column='1'/>
+        <var-decl name='default_trust_anchors' type-id='type-id-296' visibility='default' filepath='hx_locl.h' line='258' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='512'>
-        <var-decl name='cf' type-id='type-id-298' visibility='default' filepath='hx_locl.h' line='257' column='1'/>
+        <var-decl name='hcontext' type-id='type-id-297' visibility='default' filepath='hx_locl.h' line='259' column='1'/>
       </data-member>
       <data-member access='public' layout-offset-in-bits='576'>
-        <var-decl name='ossl' type-id='type-id-299' visibility='default' filepath='hx_locl.h' line='258' column='1'/>
+        <var-decl name='cf' type-id='type-id-298' visibility='default' filepath='hx_locl.h' line='260' column='1'/>
+      </data-member>
+      <data-member access='public' layout-offset-in-bits='640'>
+        <var-decl name='ossl' type-id='type-id-299' visibility='default' filepath='hx_locl.h' line='261' column='1'/>
       </data-member>
     </class-decl>
     <class-decl name='krb5_name_canon_rule_data' is-struct='yes' visibility='default' size-in-bits='384' filepath='principal.c' line='1391' column='1' hash='20b1ce544d5e6777' id='type-id-279'>

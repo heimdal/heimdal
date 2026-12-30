@@ -1,5 +1,8 @@
-
 Release Notes - Heimdal - Version Heimdal 8.0 (future)
+
+ Build requirements:
+
+ - Heimdal now requires OpenSSL 3.x.  Support for OpenSSL 1.x has ended.
 
  Bug fixes:
 
@@ -8,16 +11,33 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - Errors found by the valgrind memory debugger.
  - Fix out-of-tree SQLite3 ccache permissions / umask issues.
  - Clamp far-future ASN.1 times on 32-bit time_t platforms instead of wrapping.
- - iprop bugs, race conditions, and performance
- - Many misc. bugs
+ - ipropd-master: Avoid locking the propagation log while sending updates.
 
  Defaults changes:
 
- - Default enctypes set to: aes256-cts-hmac-sha1-96 aes256-cts-hmac-sha384-192.
+ - HDB: The default enctypes for new principal keys are now
+   aes256-cts-hmac-sha1-96 and aes256-cts-hmac-sha384-192.  The default
+   key set no longer includes 3DES or RC4.
+ - krb5: Clients prefer AES-SHA2 over AES-SHA1 and no longer request
+   3DES by default.
+ - kstash: The default master key enctype has changed from des3-cbc-sha1
+   to aes128-cts-hmac-sha1-96.
  - 1DES now disabled by default in the build configuration.
    Use `./configure --with-1des=yes` to re-enable 1DES.
    (Use `--with-3des=no` to disable 3DES.)
-   (Use `--with-arcfour` to disable RC4.)
+   (Use `--with-arcfour=no` to disable RC4.)
+ - PKINIT: RSA key transport is disabled by default on the KDC.  See
+   pkinit_allow_rsa_key_transport in krb5.conf(5).
+ - PKINIT clients and KDCs now default to a minimum of 3072 bits for
+   modular Diffie-Hellman.  P-256 and X25519 are disabled by default for
+   ECDH.  See pkinit_dh_min_bits and pkinit_allow_ecdh in krb5.conf(5).
+ - By default, hx509 rejects RSA keys smaller than 3072 bits, P-256 keys
+   and Ed25519 keys when verifying signatures.  It also rejects SHA-1
+   signatures in CMS messages and certificate chains, except for the
+   self-signatures of trust anchors.  Check PKINIT client and KDC
+   certificate chains before upgrading.  See hx509.conf(5) and krb5.conf(5).
+ - KDC: Listen on wildcard TCP sockets by default.  UDP still uses
+   individual local addresses.  An explicit address list restricts both.
 
  Features:
 
@@ -28,11 +48,11 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - PKINIT: RFC 8636 (algorithm agility) implemented.
  - PKINIT: ECDH w/ NIST and X curves implemented.
  - PKINIT: Support for ECDSA and EdDSA implemented.
- - PKINIT: RSA key transport is disabled by default
+ - kdc, kadmind and kpasswdd support systemd socket activation and
+   notify the service manager on startup and shutdown.
  - KDC: Add FAST support for TGS.
- - KDC: Greatly improved plugin facility for Samba.
- - KDC: Add httpkadmind service providing a subset of kadmin
-        functionality over HTTP.
+ - KDC: Add plugin hooks for auditing, referral policy and hardware
+        authentication policy.
  - KDC: Add support for virtual service principal namespaces, which rekey
         service principals on a clock.
  - KDC: Add support for synthetic client principals that exist if the
@@ -44,16 +64,17 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
         exchanges.
  - KDC: Revamp and enhance kx509 support (though bx509d mostly replaces kx509).
  - KDC: Better support for aliases and referrals.
- - KDC: Always return the salt in the PA-ETYPE-INFO[2].
+ - KDC: Allow applications such as Samba to include the default salt
+        explicitly in PA-ETYPE-INFO and PA-ETYPE-INFO2.
  - KDC: Add warn_ticket_addresses configuration parameter.
  - KDC: allow anonymous AS requests with long-term keys.
  - KDC: Do not include PAC for anonymous AS requests.
  - KDC: Enable keepalive mode on incoming sockets.
  - KDC: Greatly improved logging, with one structured log message per-request,
         with all details as key/value pairs.
- - KDC: Remove KRB5SignedPath, to be replaced with PAC.
+ - KDC: Replace KRB5SignedPath with PAC ticket signatures.
  - PKIX: Add bx509d -- an online certification authority (CA) with an HTTP API.
- - PKIX: Add support elliptic curve signatures (ECDSA and EdDSA).
+ - PKIX: Add support for elliptic curve signatures (ECDSA and EdDSA).
  - PKIX: Add support for modern password-based encryption ciphers for PKCS#12.
  - kadmind: Add httpkadmind, an HTTP-based kadmin protocol.
  - kadmin: Add add_alias, del_alias.
@@ -68,6 +89,10 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - krb5: Add constrained credential delegation option "destination TGT"
  - krb5: Add "EFILE:" target for logging.
  - krb5: Add include/includedir directives for krb5.conf.
+ - krb5: Support SOCKS4a proxies for TCP connections to the KDC via
+         the socks4a_proxy option in [libdefaults].
+ - krb5: Fall back from UDP to TCP for KDCs listed in krb5.conf without
+         an explicit transport, even if the KDC does not reply over UDP.
  - krb5: Complete DIR ccache collection support.
  - krb5: Add FILE ccache collection support.
  - krb5: Improved FILE ccache performance.
@@ -84,6 +109,8 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - iprop: Many performance and scaling enhancements.
  - iprop: Support hierarchical propagation.
  - iprop: Support fast full props by using async writes during transfer.
+ - ipropd-slave: Add --async-hdb for asynchronous database writes and
+                 --once to exit after catching up with the master.
  - ASN.1: Document fuzzing process.
  - ASN.1: Complete template backend.
  - ASN.1: Add partial Information Object System support (template backend
@@ -94,7 +121,7 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
           JSON representation of any DER-encoded value of any type exported
           by ASN.1 modules in Heimdal.
  - ASN.1: Support circular types.
- - ASN.1: Topographically sort declarations.
+ - ASN.1: Topologically sort declarations.
  - ASN.1: Proper support for IMPLICIT tags.
  - GSS: Add advanced credential store / load functionality.
  - GSS: Add gss_acquire_cred_from() and credential store extensions.
@@ -108,7 +135,7 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - GSS: Support client keytab.
  - GSS: Add NegoEx support.
  - GSS: Import gss-token(1) command.
- - GSS: Improve gsstoool(1) command.
+ - GSS: Improve gsstool(1) command.
  - hxtool: Add "acert" (assert cert contents) command
  - hxtool: add cert type: https-negotiate-server
  - hxtool: add generate-key command
@@ -118,7 +145,6 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - hxtool: Greatly improved SAN support.
  - hxtool: Greatly improved CSR support.
  - hxtool: Greatly improved manual page.
- - Improved plugin interfaces.
  - roken: Add secure_getenv() and issuid(), use them extensively.
 
  Features removed:
@@ -127,20 +153,76 @@ Release Notes - Heimdal - Version Heimdal 8.0 (future)
  - "digest" server functionality in KDC (for NTLM).
  - OTP.
  - libhcrypto.
+ - NETLOGON support.
+ - kdigest.
+ - AFS integration, including libkafs, afslog and pagsh.
+ - Heimdal's su command.
+ - KCM cache ownership and permission changes.  CHOWN and CHMOD now
+   return KRB5_CC_NOSUPP even for root.
 
  Feature removal warnings:
 
- - 1DES and RC4 may be removed in Heimdal 8.2
+ - 1DES and RC4 may be removed in a future release.
+
+ Library and plugin compatibility:
+
+ - The SONAMEs of libkrb5, libhdb, libhx509, libasn1, libheimbase and
+   libroken have changed.  Rebuild applications and libraries that link
+   against them.  libgssapi retains its Heimdal 7 ABI.
+ - The public krb5_principal_data typedef has been removed.
+ - Port windc plugins to the new kdc plugin interface in kdc-plugin.h.
+   The HDB plugin interface version has changed from 10 to 11.
 
  Upgrade considerations:
 
- - Due to a change in HDB schema operators should check that Heimdal 8.x can
-   dump HDBs modified by Heimdal 7.x before upgrading from 7.x to 8.x.
+ - The fast_7_8_client_compat KDC option now defaults to false.  If you
+   still use FAST with Heimdal 7.8 or earlier clients, you can set it to
+   true until you upgrade those clients to 7.9 or later.
+ - HDB: The max-life and max-renew fields have changed from unsigned to
+   signed 32-bit integers.  Check for lifetimes above 2147483647 seconds.
+   These can appear as negative numbers in a 7.x kadmin dump.  Review
+   any such lifetimes and verify that Heimdal 8.x can dump all principals
+   from a copy of the 7.x database before upgrading.
+ - kx509: Move certificate settings to the appropriate profile under
+   [kdc] -> realms -> <REALM> -> kx509.  Rename kx509_ca to ca,
+   kx509_template to template_cert and kx509_include_pkinit_san to
+   include_pkinit_san.
 
- Downgrade considerations:
+Release Notes - Heimdal - Version Heimdal 7.9
 
- - Due to a change in HDB schema operators should check that Heimdal 7.x can
-   dump HDBs modified by Heimdal 8.x before downgrading from 8.x to 7.x.
+ Security fixes
+
+ - CVE-2026-154252: Bind legacy PKINIT requests to the signed service and realm.
+ - CVE-2026-142147: Bound transited-realm path decoding.
+ - CVE-2026-154253: Bound Unicode string-preparation writes and allocations.
+ - CVE-2026-154254: Remove unsafe RANGE address handling and ADDRPORT printing.
+
+ - GSS-API: Reject incomplete SPNEGO acceptor contexts, guard missing mechanism
+   contexts and names, and validate CFX unwrap IOV buffer sizes before decrypting.
+
+ - KCM: Restrict cache ownership changes to root, check the requested permission
+   bit, fix initial-ticket key and cache lifetimes, preserve events when an
+   unauthorized destroy is denied, handle malformed IPC requests, and fix the
+   lifetime of stored NTLM credentials.
+
+ - KDC: Strengthen FAST AS reply keys after encrypted challenge.  Clients use
+   the supplied FAST strengthen key.
+
+ - HDB: Preserve enterprise principal names for administrative lookups and
+   create SQLite databases with mode 0600.
+
+ - Kerberos clients and libraries: Validate sendauth application versions,
+   handle password-change errors without e-data, reject undersized CBC IVs in
+   hx509, and avoid integer overflow while ordering DNS SRV records.
+
+ - Remove the kf and kfd credential-forwarding programs.
+
+ Upgrade notes
+
+ - Review packages and service configurations that install or run kf or kfd.
+ - Review ignore_addresses configuration that uses the removed RANGE: syntax.
+ - The fast_7_8_client_compat KDC option defaults to true to preserve older
+   FAST client behavior.  Disable it after upgrading those clients.
 
 Release Notes - Heimdal - Version Heimdal 7.8
 

@@ -6,6 +6,9 @@ on:
          - 'master'
          - 'heimdal-7-1-branch'
          - 'test-ILP32'
+      # Path filters do not apply to tag pushes
+      tags:
+         - 'heimdal-[0-9]*'
       paths:
          - '!docs/**'
          - '!**.md'
@@ -54,7 +57,9 @@ on:
 jobs:
     unix:
         # Run if no [only X] tag, or if [only linux] is present (check both push commits and PR titles)
+        # Always run for release tags
         if: >-
+            startsWith(github.ref, 'refs/tags/heimdal-') ||
             (!contains(github.event.head_commit.message, '[only ') &&
              !contains(github.event.pull_request.title, '[only ')) ||
             contains(github.event.head_commit.message, '[only linux]') ||
@@ -191,7 +196,9 @@ jobs:
     linux-aarch64-cross:
         name: cross build amd64 to aarch64
         # Run if no [only X] tag, or if [only linux] is present (check both push commits and PR titles)
+        # Always run for release tags
         if: >-
+            startsWith(github.ref, 'refs/tags/heimdal-') ||
             (!contains(github.event.head_commit.message, '[only ') &&
              !contains(github.event.pull_request.title, '[only ')) ||
             contains(github.event.head_commit.message, '[only linux]') ||
@@ -326,7 +333,9 @@ jobs:
     linux-i386:
         name: linux-i386 (${{ matrix.name }})
         # Run if no [only X] tag, or if [only linux] is present (check both push commits and PR titles)
+        # Always run for release tags
         if: >-
+            startsWith(github.ref, 'refs/tags/heimdal-') ||
             (!contains(github.event.head_commit.message, '[only ') &&
              !contains(github.event.pull_request.title, '[only ')) ||
             contains(github.event.head_commit.message, '[only linux]') ||
@@ -394,3 +403,42 @@ jobs:
                         make -C lib/hx509 check TESTS=test_cert_binary
                         make DESTDIR=/tmp/heimdal-i386-root install
                     '
+
+    release:
+        name: Attach dist tarball to release
+        if: startsWith(github.ref, 'refs/tags/heimdal-')
+        needs: [unix, linux-aarch64-cross, linux-aarch64-test, linux-i386]
+        runs-on: ubuntu-22.04
+        permissions:
+            contents: write
+        steps:
+            - name: Download Dist Tarball
+              uses: actions/download-artifact@v4
+              with:
+                name: Dist Tarball (linux-gcc)
+            - name: Attach to release
+              env:
+                GH_TOKEN: ${{ github.token }}
+                GH_REPO: ${{ github.repository }}
+                TAG: ${{ github.ref_name }}
+              run: |
+                set -- heimdal-*.tar.gz
+                if [ $# -ne 1 ] || [ ! -f "$1" ]; then
+                  echo "::error::Expected exactly one dist tarball, got: $*"
+                  exit 1
+                fi
+                tarball=$1
+                # The heimdal-8.0 tag has version 8.0.0 in configure.ac
+                case "$tarball" in
+                "$TAG.tar.gz"|"$TAG.0.tar.gz") ;;
+                *) echo "::error::$tarball does not match tag $TAG"; exit 1;;
+                esac
+                sha256sum "$tarball" | tee "$tarball.sha256"
+                # Create a draft if there is no release yet.  A maintainer
+                # verifies and signs the tarball, then publishes the release.
+                if ! gh release view "$TAG" >/dev/null 2>&1; then
+                  gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+                    --notes "Draft.  Verify and sign the tarball before publishing."
+                fi
+                # No --clobber: never replace a tarball that may have been signed
+                gh release upload "$TAG" "$tarball" "$tarball.sha256"

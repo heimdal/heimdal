@@ -158,7 +158,7 @@ $(gen_files_hdb) hdb_asn1.h hdb_asn1-priv.h: hdb_asn1_files
 		$(CLANG_FORMAT) -style=$(CLANG_FORMAT_STYLE) -i $${genfile}; \
 	done
 
-hdb_asn1_files: $(ASN1_COMPILE_DEP) $(srcdir)/hdb.asn1
+hdb_asn1_files: $(ASN1_COMPILE_DEP) $(srcdir)/hdb.asn1 $(srcdir)/hdb.opt
 	$(ASN1_COMPILE) --option-file=$(srcdir)/hdb.opt $(srcdir)/hdb.asn1 hdb_asn1
 	@$(CLANG_FORMAT) -style=$(CLANG_FORMAT_STYLE) -i $$(cat hdb_asn1_files)
 
@@ -172,6 +172,7 @@ EXTRA_DIST = \
 	libhdb-version.rc \
 	libhdb-exports.def \
 	hdb.asn1 \
+	hdb.opt \
 	hdb_err.et \
 	hdb.schema \
 	version-script.map \

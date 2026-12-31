@@ -453,6 +453,7 @@ EXTRA_DIST = \
 	krb5-cccol.conf.in \
 	krb5-hdb-mitdb.conf.in \
 	krb5-httpkadmind.conf.in \
+	krb5-kcm.conf.in \
 	krb5-pkinit.conf.in \
 	krb5.conf.in \
 	krb5.conf.keys.in \

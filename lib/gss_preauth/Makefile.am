@@ -23,3 +23,5 @@ $(srcdir)/gss-preauth-protos.h: $(libgss_preauth_la_SOURCES)
 
 $(srcdir)/gss-preauth-private.h: $(libgss_preauth_la_SOURCES)
 	cd $(srcdir); $(PERL) ../../cf/make-proto.pl -q -P comment -p gss-preauth-private.h $(libgss_preauth_la_SOURCES) || rm -f gss-preauth-private.h
+
+EXTRA_DIST = NTMakefile

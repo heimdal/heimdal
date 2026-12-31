@@ -118,11 +118,11 @@ check_template_SOURCES = check-template.c check-common.c check-common.h
 nodist_check_template_SOURCES = $(gen_files_test_template)
 
 check_gen_template_CPPFLAGS = -DASN1_IOS_SUPPORTED
-dist_check_gen_template_SOURCES = check-gen.c check-common.c check-common.h
+dist_check_gen_template_SOURCES = check-gen.c check-gen.h check-common.c check-common.h
 nodist_check_gen_template_SOURCES =	$(gen_files_test_template) \
 					$(gen_files_x690sample_template)
 
-dist_check_gen_SOURCES = check-gen.c check-common.c check-common.h
+dist_check_gen_SOURCES = check-gen.c check-gen.h check-common.c check-common.h
 nodist_check_gen_SOURCES = $(gen_files_test) $(gen_files_x690sample)
 
 build_HEADERZ = asn1-template.h
@@ -532,6 +532,8 @@ EXTRA_DIST =			\
 	cms.opt			\
 	crmf.asn1		\
 	crmf.opt		\
+	data/test_ios_cert.der	\
+	data/test_ios_cert.json	\
 	digest.asn1		\
 	krb5.asn1		\
 	krb5.opt		\

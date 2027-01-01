@@ -310,7 +310,9 @@ EXTRA_DIST = \
 	test-auxval.c \
 	test-mem.h \
 	test-mini_inetd.c \
+	versionsupport.h \
 	win32_alloc.c \
+	win32_version.c \
 	version-script.map
 
 .PHONY: check-abi

@@ -287,7 +287,7 @@ ad_lookup(krb5_context context,
     const char *mech_type_str, *p, *escaped_name_str;
     char *filter = NULL;
     gss_buffer_desc initiator_name_buf = GSS_C_EMPTY_BUFFER;
-    struct berval name, escaped_name = BER_BVNULL;
+    struct berval name, escaped_name = { 0, NULL };
     LDAPMessage *m = NULL, *m0;
     char *basedn = NULL;
     int lret, aret;

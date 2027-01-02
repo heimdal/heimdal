@@ -1,0 +1,68 @@
+name: Fedora 44 Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  fedora-44:
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:44
+      options: --init
+    timeout-minutes: 60
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          # Docker containers cannot access the host kernel keyring, so do not
+          # install keyutils-libs-devel (which enables the keyring tests).
+          dnf install -y \
+            autoconf automake bison flex gcc gcc-c++ git libtool make \
+            pkgconf-pkg-config python3 perl perl-JSON \
+            openssl openssl-devel openssl-devel-engine \
+            libcom_err-devel libdb-devel libedit-devel \
+            libcap-ng-devel libmicrohttpd-devel \
+            ncurses-devel openldap-devel readline-devel sqlite-devel \
+            findutils hostname iproute procps-ng tar gzip texinfo which
+
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          openssl version
+          /bin/sh ./autogen.sh
+          mkdir build
+          cd build
+          ../configure --enable-maintainer-mode --enable-developer \
+            --with-readline=yes \
+            CFLAGS='-g -Wnonnull -Wno-error=shadow -Wno-error=bad-function-cast -Wno-error=unused-function -Wno-error=unused-result -Wno-error=deprecated-declarations -Wno-error=discarded-qualifiers'
+          make -j4
+
+      - name: Test
+        timeout-minutes: 40
+        # Legacy hx509 fixtures use SHA-1 signatures. Keep Fedora's krb5.conf
+        # from overriding the test suite's default cache type.
+        env:
+          OPENSSL_ENABLE_SHA1_SIGNATURES: '1'
+          KRB5_CONFIG: /dev/null
+        run: make -C build check
+
+      - name: Failed test logs
+        if: failure()
+        run: |
+          if [ -d build ]; then
+            find build -name '*.trs' -type f -exec grep -l FAIL {} + |
+              while IFS= read -r trs; do
+                log="${trs%.trs}.log"
+                if [ -f "$log" ]; then
+                  echo "=== $log ==="
+                  cat "$log"
+                fi
+              done
+          fi
